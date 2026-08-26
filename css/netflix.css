@@ -58,7 +58,8 @@
 .is-nf .doodles { display: none; }
 .is-nf ::selection { background: var(--nf-red); color: #fff; }
 
-.nf-logo {
+.nf-logo,
+.is-nf .nf-logo {
     display: inline-flex;
     align-items: center;
     font-family: var(--ff-nf-logo);
@@ -241,6 +242,7 @@ body.is-picker .nf-logo {
 /* navbar inside the dark shell: Netflix text links, not pastel pills */
 .is-nf .navbar {
     display: flex;
+    align-self: center;
     align-items: center;
     gap: 20px;
     width: auto;
@@ -273,6 +275,7 @@ body.is-picker .nf-logo {
     box-shadow: none;
 }
 .is-nf .nav-profile {
+    margin-right: 2px;
     width: 32px;
     height: 32px;
     margin-left: 6px;
