@@ -8,15 +8,15 @@
 
     <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
     <link rel="stylesheet" href="../css/style.css?v=35">
-    <link rel="stylesheet" href="../css/netflix.css?v=1">
+    <link rel="stylesheet" href="../css/netflix.css?v=4">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
+        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
 </head>
 
-<body class="is-netflix-home">
+<body class="is-nf is-netflix-home">
 
     <div class="doodles" aria-hidden="true">
         <span class="doodle doodle--cloud" style="top:  2%; left: 60%; width: 150px;"></span>
@@ -30,8 +30,7 @@
 
         <div class="home-top">
             <a class="nf-logo" href="../index.html?switch=1">
-                <img src="../images/soot_48.png" alt="">
-                emily<span>flix</span>
+                EMILYFLIX
             </a>
             <nav class="navbar">
                 <a class="nav-link" href="./about.html">About</a>
@@ -42,8 +41,10 @@
         </div>
 
         <!-- hero + rows are rendered from CATALOG below, ordered by profile -->
-        <section class="hero" id="hero"></section>
-        <div id="rows"></div>
+        <section class="nf-hero" id="hero"></section>
+        <div class="rows" id="rows"></div>
+
+        <p class="home-foot">Made with too much matcha in Seattle. Not affiliated with Netflix, obviously.</p>
 
     </main>
 
@@ -59,8 +60,9 @@
                     title: 'Ghiblify', sub: 'Studio Ghibli new-tab Chrome extension · v2',
                     href: './ghiblify.html', tint: 'mint',
                     art: '../ghiblify/promo/marquee.webp',
+                    heroArt: '../ghiblify/backgrounds/howls-moving-castle/Howl-s-Moving-Castle-Wallpaper-studio-ghibli-43697665-1920-1080.webp',
                     hero: {
-                        kicker: 'Featured project',
+                        kicker: 'Featured',
                         blurb: 'A Studio Ghibli–themed new tab page with widgets, themes and 7 languages. My biggest side project, now on its second major release.',
                         cta: 'Open Ghiblify', cta2: { label: 'Chrome Web Store', href: 'https://chromewebstore.google.com/detail/Ghiblify/kdaipjfpbngmcginhhahacjkkkpbaefh', ext: true }
                     }
@@ -70,7 +72,7 @@
                     href: './resume.html', tint: 'butter', emoji: '💼',
                     art: '../images/avatar.jpeg',
                     hero: {
-                        kicker: 'For the hiring folks',
+                        kicker: 'Now hiring? Watch this',
                         blurb: 'Software Engineer at TikTok building AI seller tools for global e-commerce. Experience, skills and the things I\'ve shipped — all on one page.',
                         cta: 'View resume', cta2: { label: 'LinkedIn', href: 'https://www.linkedin.com/in/emilyxietty/', ext: true }
                     }
@@ -80,7 +82,7 @@
                     href: './about.html', tint: 'sky',
                     art: '../images/dogs.jpeg',
                     hero: {
-                        kicker: 'Hello world!',
+                        kicker: 'Original series',
                         blurb: 'I\'m Emily — a software engineer in Seattle who knits, crochets, scrapbooks, plays a handful of instruments and watches a lot of anime.',
                         cta: 'Read about me', cta2: { label: 'Say hi', href: 'mailto:emily.xietty@gmail.com' }
                     }
@@ -151,19 +153,20 @@
             function renderHero(key) {
                 var it = ITEMS[key], h = it.hero;
                 var hero = document.getElementById('hero');
-                var art = el('div', 'hero-art');
-                if (it.art) art.style.backgroundImage = 'url("' + it.art + '")';
+                var art = el('div', 'nf-hero-art');
+                var src = it.heroArt || it.art;
+                if (src) art.style.backgroundImage = 'url("' + src + '")';
                 hero.appendChild(art);
 
-                var body = el('div', 'hero-body');
-                body.appendChild(el('div', 'hero-kicker', h.kicker));
-                body.appendChild(el('h1', 'hero-title', it.title));
-                body.appendChild(el('p', 'hero-blurb', h.blurb));
-                var actions = el('div', 'hero-actions');
-                var a1 = link(it.href, it.ext); a1.className = 'btn'; a1.textContent = '▶ ' + h.cta;
+                var body = el('div', 'nf-hero-body');
+                body.appendChild(el('div', 'nf-hero-kicker', h.kicker));
+                body.appendChild(el('h1', 'nf-hero-title', it.title));
+                body.appendChild(el('p', 'nf-hero-blurb', h.blurb));
+                var actions = el('div', 'nf-hero-actions');
+                var a1 = link(it.href, it.ext); a1.className = 'nf-btn'; a1.textContent = '▶  ' + h.cta;
                 actions.appendChild(a1);
                 if (h.cta2) {
-                    var a2 = link(h.cta2.href, h.cta2.ext); a2.className = 'btn btn--ghost'; a2.textContent = h.cta2.label;
+                    var a2 = link(h.cta2.href, h.cta2.ext); a2.className = 'nf-btn nf-btn--ghost'; a2.textContent = h.cta2.label;
                     actions.appendChild(a2);
                 }
                 body.appendChild(actions);
@@ -187,6 +190,11 @@
             }
 
             renderHero(HERO[profile]);
+
+            var top = document.querySelector('.home-top');
+            window.addEventListener('scroll', function () {
+                top.classList.toggle('is-scrolled', window.scrollY > 40);
+            }, { passive: true });
             var rows = document.getElementById('rows');
             ROWS.forEach(function (r) {
                 var sec = el('section', 'row');
