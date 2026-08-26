@@ -86,6 +86,15 @@
     if (!nav || nav.hasAttribute('data-profile-decorated')) return;
     nav.setAttribute('data-profile-decorated', '');
 
+    // EMILYXIE wordmark on inner pages (home/picker have their own)
+    if (!document.querySelector('.nf-logo')) {
+      var logo = document.createElement('a');
+      logo.className = 'nf-logo';
+      logo.href = api.pickerUrl;
+      logo.textContent = 'EMILYXIE';
+      nav.insertBefore(logo, nav.firstChild);
+    }
+
     // "Home" tab, first in the bar (skip if the page already has one)
     if (!nav.querySelector('[data-nav-home]')) {
       var home = document.createElement('a');
@@ -94,7 +103,8 @@
       home.textContent = 'Home';
       home.setAttribute('data-nav-home', '');
       if (document.body.classList.contains('is-netflix-home')) home.classList.add('active');
-      nav.insertBefore(home, nav.firstChild);
+      var logoEl = nav.querySelector('.nf-logo');
+      nav.insertBefore(home, logoEl ? logoEl.nextSibling : nav.firstChild);
     }
 
     // profile avatar → back to the picker

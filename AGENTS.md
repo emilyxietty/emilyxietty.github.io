@@ -18,7 +18,10 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 - `js/profile.js` — shared profile map/routing; injects a Home tab + profile
   avatar into every `.navbar`. Pages set `data-root` on `<html>` so it can
   build relative paths.
-- `css/netflix.css` — picker + home styles, layered on `style.css` vars.
+- `css/netflix.css` — picker + home styles (dark, `.is-nf` shell).
+- `css/dark.css` — Netflix skin for the inner pages: redefines the
+  `style.css` palette variables and neutralises the scrapbook flourishes.
+  Loaded after `style.css` + `netflix.css` on every `pages/*.html`.
 - `pages/` — sub-pages linked from sub-page navbars:
   `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`, `newtab.html`.
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
@@ -87,8 +90,8 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   from `index.html` along with its filter/select markup. The matching
   JS handlers in `js/script.js` were also removed; don't re-add one
   without the other.
-- `pages/*.html` sub-pages use a completely different stylesheet stack
-  (`static/css/styles.css` + Bootstrap plugins). The light-blue theme
-  only applies to `index.html`.
+- The whole site is now dark/Netflix-themed. `style.css` still holds the
+  original pastel palette; `dark.css` overrides it. To go back to pastel,
+  drop the `dark.css` link from `pages/*.html`.
 - `ghiblify/imgur/` exists for the extension, not the portfolio. No
   HTML in this repo links to it.

@@ -58,7 +58,7 @@
 .is-nf .doodles { display: none; }
 .is-nf ::selection { background: var(--nf-red); color: #fff; }
 
-.is-nf .nf-logo {
+.nf-logo {
     display: inline-flex;
     align-items: center;
     font-family: var(--ff-nf-logo);
@@ -69,7 +69,7 @@
     text-shadow: 0 0 1px rgba(0,0,0,.6);
     text-decoration: none;
 }
-.is-nf .nf-logo span { color: var(--nf-red); }
+.nf-logo span { color: var(--nf-red); }
 .nf-logo img { display: none; }
 
 body.is-picker .nf-logo {

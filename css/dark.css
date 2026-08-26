@@ -1,0 +1,245 @@
+/* ═══════════════════════════════════════════════════════════════════
+   dark.css — Netflix skin for the inner pages (About / Resume /
+   Ghiblify / Play). Loaded after style.css + netflix.css.
+
+   Strategy (see AGENTS.md "Theme notes"): redefine the palette
+   variables so the cascade recolours everything, then neutralise the
+   scrapbook flourishes (washi tape, offset "sticker" shadows, 2px ink
+   borders, paper grain) and patch the handful of rules that hardcode
+   hsl()/#hex colours instead of using a variable.
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+    /* "paper" is now a Netflix card */
+    --paper: #181818;
+    --paper-soft: #232323;
+    --paper-rule: #303030;
+
+    --ink: #ffffff;
+    --ink-soft: #d2d2d2;
+    --ink-faint: #8c8c8c;
+
+    /* accent stays red, tints become deep saturated blocks */
+    --coral: #e50914;
+    --leaf: #2b8a5e;
+    --sky: #1d5fd1;
+    --sky-soft: #1c2f55;
+    --blush: #d6398c;
+    --blush-soft: #4a1d38;
+    --mint: #2b8a5e;
+    --mint-soft: #1b3a2c;
+    --butter: #e6a418;
+    --butter-soft: #4a3a12;
+    --lavender: #6a4bd8;
+    --lavender-soft: #2c2452;
+
+    --washi-sky: transparent;
+    --washi-pink: transparent;
+    --washi-mint: transparent;
+    --washi-butter: transparent;
+
+    --ff-body: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --ff-hand: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --ff-display: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+    --shadow-soft: 0 2px 8px rgba(0, 0, 0, .45);
+    --shadow-card: 0 4px 16px rgba(0, 0, 0, .55);
+    --shadow-tape: none;
+    --shadow-lift: 0 10px 30px rgba(0, 0, 0, .7);
+
+    --nf-line: #333;
+    --nf-red: #e50914;
+    --nf-bg: #141414;
+    --nf-muted: #808080;
+    --nf-muted-2: #b3b3b3;
+    --ff-nf: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --ff-nf-logo: 'Bebas Neue', 'Oswald', Impact, 'Helvetica Neue', sans-serif;
+}
+
+body {
+    background: #141414;
+    background-image: none;
+    color: var(--ink-soft);
+    -webkit-font-smoothing: antialiased;
+}
+.doodles { display: none; }
+
+/* ─── cards: flat Netflix panels, no sticker shadows ───────────── */
+.card,
+.article-card,
+.hero,
+.faq-card,
+.cta-card {
+    border: 1px solid var(--nf-line);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+}
+.card--taped::before,
+.card--taped::after { display: none; }
+
+/* every "chip" / frame that used an offset shadow + ink border */
+.section-title,
+.contact-chip,
+.feature-list li,
+.carousel-viewport,
+.demo-window,
+.demo-poster-btn,
+.demo-poster:hover .demo-poster-btn,
+.game-wrap,
+.cta-card,
+.cta-card:hover,
+.sidebar-title,
+.sidebar-section-title,
+.social-link,
+.eyebrow,
+.typing,
+.sticker,
+.btn,
+.carousel-btn,
+.game-lives,
+.game-score-wrap {
+    border-color: var(--nf-line);
+    box-shadow: none;
+}
+.sticker { border-color: transparent; }
+.section-title { background: var(--paper-soft); color: var(--ink); }
+.carousel-viewport,
+.demo-window,
+.game-wrap { border-color: var(--nf-line); border-radius: 8px; }
+.cta-card:hover { transform: none; background: var(--paper-soft); }
+.feature-list li { background: var(--paper-soft); }
+.sticker:hover { box-shadow: none; transform: translateY(-1px); }
+.social-link:hover { box-shadow: none; color: var(--coral); }
+.social-link:active { box-shadow: none; }
+.btn { background: #fff; color: #000; border: 0; border-radius: 4px; }
+.btn:hover { box-shadow: none; background: rgba(255,255,255,.8); }
+.btn:active { box-shadow: none; }
+.btn--pink, .btn--sky, .btn--mint { background: rgba(109,109,110,.7); color: #fff; }
+
+/* ─── navbar: Netflix top bar with wordmark (logo injected by profile.js) */
+.content > .navbar {
+    align-self: stretch;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 0 14px;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--nf-line);
+    border-radius: 0;
+    box-shadow: none;
+}
+.content > .navbar .nf-logo { margin-right: auto; font-size: 30px; }
+.content > .navbar .nav-link {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-family: var(--ff-body);
+    font-size: 14px;
+    font-weight: 400;
+    color: #e5e5e5;
+}
+.content > .navbar .nav-link:hover { color: #b3b3b3; background: none; }
+.content > .navbar .nav-link.active {
+    color: #fff;
+    font-weight: 700;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.content > .navbar .nav-profile {
+    width: 32px;
+    height: 32px;
+    margin-left: 6px;
+    border-radius: 4px;
+    border: 0;
+    box-shadow: none;
+    background: #333;
+}
+.content > .navbar .nav-profile:hover { transform: none; outline: 2px solid #e5e5e5; }
+.nav-profile--sky      { background: #1d5fd1; }
+.nav-profile--mint     { background: #2b8a5e; }
+.nav-profile--butter   { background: #e6a418; }
+.nav-profile--lavender { background: #6a4bd8; }
+.nav-profile--blush    { background: #d6398c; }
+
+/* ─── sidebar ─────────────────────────────────────────────────── */
+.avatar {
+    border: 0;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.6);
+}
+.avatar:hover { box-shadow: 0 12px 30px rgba(0,0,0,.7), 0 0 0 2px #e5e5e5; }
+.sidebar-name { font-weight: 700; letter-spacing: 0; }
+.sidebar-title,
+.sidebar-section-title,
+.eyebrow,
+.typing {
+    background: var(--paper-soft);
+    color: var(--ink);
+}
+.sidebar-rule { border-color: var(--nf-line); background: var(--nf-line); }
+
+/* ─── typography / links ──────────────────────────────────────── */
+.page-title { font-weight: 700; letter-spacing: -.01em; }
+.page-intro a:not(.cta-card),
+.faq-a a,
+.contact-item a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-decoration-color: var(--coral);
+    text-decoration-thickness: 1.5px;
+}
+.typing--title { font-size: 26px; }
+
+/* ─── stickers: solid colour blocks, white text ────────────────── */
+.sticker { color: #fff; }
+.sticker-icon { filter: invert(1); }
+
+/* ─── timeline ────────────────────────────────────────────────── */
+.timeline::before {
+    background: repeating-linear-gradient(to bottom, #444 0 6px, transparent 6px 12px);
+}
+.timeline-item::before { border-color: #141414; }
+
+/* ─── cta / icons ─────────────────────────────────────────────── */
+.cta-icon { background: #232323; box-shadow: none; }
+
+/* ─── carousels (about page) ──────────────────────────────────── */
+.carousel-viewport { background: #000; border-color: var(--nf-line); }
+.carousel-viewport::before {
+    background: rgba(255,255,255,.06);
+    border-bottom-color: var(--nf-line);
+}
+.carousel-btn { background: rgba(0,0,0,.7); color: #fff; border-color: #555; }
+.carousel-btn:hover { box-shadow: none; background: rgba(0,0,0,.9); }
+.carousel-dot { background: #555; }
+.carousel-dot.is-active { background: #fff; }
+
+/* ─── ghiblify page ───────────────────────────────────────────── */
+.faq-card-image { background: #232323; box-shadow: 0 6px 14px rgba(0,0,0,.5); }
+.demo-bar { background: rgba(255,255,255,.06); border-bottom-color: var(--nf-line); }
+.demo-frame,
+.demo-stage { border-color: var(--nf-line); }
+
+/* ─── play page (games) ───────────────────────────────────────── */
+.game-lives,
+.game-score-wrap { background: rgba(20,20,20,.85); }
+.game-heart--lost { color: #444; }
+.game-overlay { background: rgba(20,20,20,.72); color: var(--ink); }
+.game-frame,
+.game-canvas,
+.game-card { border-color: var(--nf-line); box-shadow: none; }
+
+/* ─── scrollbars ──────────────────────────────────────────────── */
+@media (min-width: 980px) {
+    .sidebar::-webkit-scrollbar-thumb,
+    .article::-webkit-scrollbar-thumb { background: #444; }
+    .sidebar::-webkit-scrollbar-thumb:hover,
+    .article::-webkit-scrollbar-thumb:hover { background: #666; }
+}
+::selection { background: var(--coral); color: #fff; }
