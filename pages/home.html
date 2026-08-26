@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home · Emily Xie</title>
+
+    <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
+    <link rel="stylesheet" href="../css/style.css?v=35">
+    <link rel="stylesheet" href="../css/netflix.css?v=1">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
+</head>
+
+<body class="is-netflix-home">
+
+    <div class="doodles" aria-hidden="true">
+        <span class="doodle doodle--cloud" style="top:  2%; left: 60%; width: 150px;"></span>
+        <span class="doodle doodle--cloud" style="top:  5%; left: 84%; width: 120px;"></span>
+        <span class="doodle doodle--star"  style="top: 40%; left:  3%;"></span>
+        <span class="doodle doodle--squiggle" style="top: 70%; left: 94%;"></span>
+        <span class="doodle doodle--star"  style="top: 92%; left: 30%; width: 18px;"></span>
+    </div>
+
+    <main class="home">
+
+        <div class="home-top">
+            <a class="nf-logo" href="../index.html?switch=1">
+                <img src="../images/soot_48.png" alt="">
+                emily<span>flix</span>
+            </a>
+            <nav class="navbar">
+                <a class="nav-link" href="./about.html">About</a>
+                <a class="nav-link" href="./resume.html">Resume</a>
+                <a class="nav-link" href="./ghiblify.html">Ghiblify</a>
+                <a class="nav-link" href="./play.html">Play</a>
+            </nav>
+        </div>
+
+        <!-- hero + rows are rendered from CATALOG below, ordered by profile -->
+        <section class="hero" id="hero"></section>
+        <div id="rows"></div>
+
+    </main>
+
+    <script src="../js/profile.js?v=1"></script>
+    <script>
+        (function () {
+            var P = window.EXProfile;
+            var profile = P.get() || 'other';
+
+            /* ─── catalog ──────────────────────────────────────────── */
+            var ITEMS = {
+                ghiblify: {
+                    title: 'Ghiblify', sub: 'Studio Ghibli new-tab Chrome extension · v2',
+                    href: './ghiblify.html', tint: 'mint',
+                    art: '../ghiblify/promo/marquee.webp',
+                    hero: {
+                        kicker: 'Featured project',
+                        blurb: 'A Studio Ghibli–themed new tab page with widgets, themes and 7 languages. My biggest side project, now on its second major release.',
+                        cta: 'Open Ghiblify', cta2: { label: 'Chrome Web Store', href: 'https://chromewebstore.google.com/detail/Ghiblify/kdaipjfpbngmcginhhahacjkkkpbaefh', ext: true }
+                    }
+                },
+                resume: {
+                    title: 'Resume', sub: 'Software Engineer at TikTok · Seattle',
+                    href: './resume.html', tint: 'butter', emoji: '💼',
+                    art: '../images/avatar.jpeg',
+                    hero: {
+                        kicker: 'For the hiring folks',
+                        blurb: 'Software Engineer at TikTok building AI seller tools for global e-commerce. Experience, skills and the things I\'ve shipped — all on one page.',
+                        cta: 'View resume', cta2: { label: 'LinkedIn', href: 'https://www.linkedin.com/in/emilyxietty/', ext: true }
+                    }
+                },
+                about: {
+                    title: 'About me', sub: 'Who I am, what I love, what I work with',
+                    href: './about.html', tint: 'sky',
+                    art: '../images/dogs.jpeg',
+                    hero: {
+                        kicker: 'Hello world!',
+                        blurb: 'I\'m Emily — a software engineer in Seattle who knits, crochets, scrapbooks, plays a handful of instruments and watches a lot of anime.',
+                        cta: 'Read about me', cta2: { label: 'Say hi', href: 'mailto:emily.xietty@gmail.com' }
+                    }
+                },
+                play: {
+                    title: 'Play', sub: 'Little browser games I built for fun',
+                    href: './play.html', tint: 'blush', emoji: '🎮'
+                },
+                tempo: {
+                    title: 'Tempo', sub: 'iOS app · music practice tempo tracker',
+                    href: './tempoapp.html', tint: 'lavender',
+                    art: '../static/img/tempoapplogo.png'
+                },
+                swift: {
+                    title: 'Swift Quotes', sub: 'A tiny Taylor Swift lyric generator',
+                    href: './swift.html', tint: 'butter', emoji: '🎤'
+                },
+                github: {
+                    title: 'GitHub', sub: '@emilyxietty · the code behind all of this',
+                    href: 'https://github.com/emilyxietty', ext: true, tint: 'sky', emoji: '🐙'
+                },
+                linkedin: {
+                    title: 'LinkedIn', sub: 'The professional side',
+                    href: 'https://www.linkedin.com/in/emilyxietty/', ext: true, tint: 'sky', emoji: '💙'
+                },
+                tiktok: {
+                    title: 'TikTok', sub: '@pianokaisen · piano covers and anime',
+                    href: 'https://www.tiktok.com/@pianokaisen', ext: true, tint: 'blush', emoji: '🎹'
+                },
+                beli: {
+                    title: 'Beli', sub: '@emilyxietty · where I eat in Seattle',
+                    href: 'https://beliapp.com/u/emilyxietty', ext: true, tint: 'mint', emoji: '🍜'
+                }
+            };
+
+            /* Per-profile hero + "Hot" ordering. Rows after the first are fixed. */
+            var HOT = {
+                'ghibli-lover':       ['ghiblify', 'play', 'about', 'resume'],
+                'potential-employer': ['resume', 'ghiblify', 'about', 'github'],
+                'stalker':            ['about', 'tiktok', 'beli', 'ghiblify'],
+                'gojo-satoru':        ['play', 'ghiblify', 'about', 'tiktok'],
+                'other':              ['ghiblify', 'about', 'resume', 'play']
+            };
+            var HERO = {
+                'ghibli-lover': 'ghiblify', 'potential-employer': 'resume',
+                'stalker': 'about', 'gojo-satoru': 'ghiblify', 'other': 'ghiblify'
+            };
+            var ROWS = [
+                { title: 'Hot', small: 'picked for ' + P.PROFILES[profile].label.toLowerCase(), items: HOT[profile], badge: 'hot' },
+                { title: 'Projects', small: 'things I built', items: ['ghiblify', 'tempo', 'play', 'swift'] },
+                { title: 'About me', small: 'and where to find me', items: ['about', 'resume', 'github', 'linkedin', 'tiktok', 'beli'] }
+            ];
+
+            /* ─── render ───────────────────────────────────────────── */
+            function el(tag, cls, html) {
+                var n = document.createElement(tag);
+                if (cls) n.className = cls;
+                if (html != null) n.innerHTML = html;
+                return n;
+            }
+            function link(href, ext) {
+                var a = document.createElement('a');
+                a.href = href;
+                if (ext) { a.target = '_blank'; a.rel = 'noopener'; }
+                return a;
+            }
+
+            function renderHero(key) {
+                var it = ITEMS[key], h = it.hero;
+                var hero = document.getElementById('hero');
+                var art = el('div', 'hero-art');
+                if (it.art) art.style.backgroundImage = 'url("' + it.art + '")';
+                hero.appendChild(art);
+
+                var body = el('div', 'hero-body');
+                body.appendChild(el('div', 'hero-kicker', h.kicker));
+                body.appendChild(el('h1', 'hero-title', it.title));
+                body.appendChild(el('p', 'hero-blurb', h.blurb));
+                var actions = el('div', 'hero-actions');
+                var a1 = link(it.href, it.ext); a1.className = 'btn'; a1.textContent = '▶ ' + h.cta;
+                actions.appendChild(a1);
+                if (h.cta2) {
+                    var a2 = link(h.cta2.href, h.cta2.ext); a2.className = 'btn btn--ghost'; a2.textContent = h.cta2.label;
+                    actions.appendChild(a2);
+                }
+                body.appendChild(actions);
+                hero.appendChild(body);
+            }
+
+            function renderTile(key, badge) {
+                var it = ITEMS[key];
+                var a = link(it.href, it.ext);
+                a.className = 'tile';
+                var art = el('div', 'tile-art tile-art--' + it.tint);
+                if (it.art) art.style.backgroundImage = 'url("' + it.art + '")';
+                else art.textContent = it.emoji || '✨';
+                if (badge) art.appendChild(el('span', 'tile-badge', badge));
+                a.appendChild(art);
+                var body = el('div', 'tile-body');
+                body.appendChild(el('h3', 'tile-title', it.title + (it.ext ? ' ↗' : '')));
+                body.appendChild(el('p', 'tile-sub', it.sub));
+                a.appendChild(body);
+                return a;
+            }
+
+            renderHero(HERO[profile]);
+            var rows = document.getElementById('rows');
+            ROWS.forEach(function (r) {
+                var sec = el('section', 'row');
+                sec.appendChild(el('h2', 'row-title', r.title + '<small>' + r.small + '</small>'));
+                var track = el('div', 'row-track');
+                r.items.forEach(function (k, i) { track.appendChild(renderTile(k, r.badge && i === 0 ? r.badge : null)); });
+                sec.appendChild(track);
+                rows.appendChild(sec);
+            });
+        })();
+    </script>
+</body>
+
+</html>

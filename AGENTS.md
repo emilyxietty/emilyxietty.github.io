@@ -10,7 +10,15 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 
 ## Layout
 
-- `index.html` — main landing page (sidebar profile + About/Resume sections).
+- `index.html` — Netflix-style "Who's watching?" profile picker. Stores the
+  choice in `localStorage` (`ex.profile`) and auto-redirects returning
+  visitors to their landing page; `index.html?switch=1` forces the picker.
+- `pages/home.html` — Netflix-style home (hero + "Hot"/Projects/About rows,
+  ordered by profile). `pages/about.html` is the old landing page.
+- `js/profile.js` — shared profile map/routing; injects a Home tab + profile
+  avatar into every `.navbar`. Pages set `data-root` on `<html>` so it can
+  build relative paths.
+- `css/netflix.css` — picker + home styles, layered on `style.css` vars.
 - `pages/` — sub-pages linked from sub-page navbars:
   `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`, `newtab.html`.
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
