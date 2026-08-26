@@ -22,7 +22,8 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 - `css/dark.css` — Netflix skin for the inner pages: redefines the
   `style.css` palette variables and neutralises the scrapbook flourishes.
   Loaded after `style.css` + `netflix.css` on every `pages/*.html`.
-- `pages/` — sub-pages linked from sub-page navbars:
+- `pages/` — sub-pages linked from sub-page navbars (`play.html` is kept
+  on disk but unlinked for now):
   `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`, `newtab.html`.
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
   file contains a "Light Blue Theme" block that redefines the original

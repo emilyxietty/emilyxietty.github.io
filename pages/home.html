@@ -36,7 +36,6 @@
                 <a class="nav-link" href="./about.html">About</a>
                 <a class="nav-link" href="./resume.html">Resume</a>
                 <a class="nav-link" href="./ghiblify.html">Ghiblify</a>
-                <a class="nav-link" href="./play.html">Play</a>
             </nav>
         </div>
 
@@ -87,10 +86,6 @@
                         cta: 'Read about me', cta2: { label: 'Say hi', href: 'mailto:emily.xietty@gmail.com' }
                     }
                 },
-                play: {
-                    title: 'Play', sub: 'Little browser games I built for fun',
-                    href: './play.html', tint: 'blush', emoji: '🎮'
-                },
                 tempo: {
                     title: 'Tempo', sub: 'iOS app · music practice tempo tracker',
                     href: './tempoapp.html', tint: 'lavender',
@@ -120,11 +115,11 @@
 
             /* Per-profile hero + "Hot" ordering. Rows after the first are fixed. */
             var HOT = {
-                'ghibli-lover':       ['ghiblify', 'play', 'about', 'resume'],
+                'ghibli-lover':       ['ghiblify', 'about', 'resume', 'tempo'],
                 'potential-employer': ['resume', 'ghiblify', 'about', 'github'],
                 'stalker':            ['about', 'tiktok', 'beli', 'ghiblify'],
-                'gojo-satoru':        ['play', 'ghiblify', 'about', 'tiktok'],
-                'other':              ['ghiblify', 'about', 'resume', 'play']
+                'gojo-satoru':        ['ghiblify', 'tiktok', 'about', 'github'],
+                'other':              ['ghiblify', 'about', 'resume', 'tempo']
             };
             var HERO = {
                 'ghibli-lover': 'ghiblify', 'potential-employer': 'resume',
@@ -132,7 +127,7 @@
             };
             var ROWS = [
                 { title: 'Hot', small: 'picked for ' + P.PROFILES[profile].label.toLowerCase(), items: HOT[profile], badge: 'hot' },
-                { title: 'Projects', small: 'things I built', items: ['ghiblify', 'tempo', 'play', 'swift'] },
+                { title: 'Projects', small: 'things I built', items: ['ghiblify', 'tempo', 'swift'] },
                 { title: 'About me', small: 'and where to find me', items: ['about', 'resume', 'github', 'linkedin', 'tiktok', 'beli'] }
             ];
 
