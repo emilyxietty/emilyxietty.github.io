@@ -19,7 +19,7 @@
   var PROFILES = {
     'stalker': {
       label: 'Stalker', emoji: '👀',
-      image: ROOT + '/images/shinchan.jpeg',
+      image: ROOT + '/images/netflix-1.png',
       landing: ROOT + '/pages/home.html',
       tint: 'lavender'
     },
@@ -37,13 +37,13 @@
     },
     'potential-employer': {
       label: 'Potential Employer', emoji: '💼',
-      image: ROOT + '/images/avatar.jpeg',
+      image: ROOT + '/images/netflix-2.jpg',
       landing: ROOT + '/pages/resume.html',
       tint: 'butter'
     },
     'other': {
       label: 'Other', emoji: '✨',
-      image: ROOT + '/images/dogs.jpeg',
+      image: ROOT + '/images/netflix-3.png',
       landing: ROOT + '/pages/home.html',
       tint: 'blush'
     }
