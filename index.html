@@ -63,7 +63,7 @@
         </p>
     </main>
 
-    <script src="./js/profile.js?v=2"></script>
+    <script src="./js/profile.js?v=3"></script>
     <script>
         (function () {
             var P = window.EXProfile;
@@ -80,15 +80,14 @@
                 btn.setAttribute('data-profile', id);
 
                 var art = document.createElement('div');
-                art.className = 'profile-art profile-art--' + p.tint +
-                    (id === 'gojo-satoru' ? ' profile-art--gojo' : '');
+                art.className = 'profile-art profile-art--' + p.tint;
                 if (p.image) {
                     var img = document.createElement('img');
                     img.src = p.image;
                     img.alt = '';
                     img.loading = 'eager';
                     art.appendChild(img);
-                } else if (id !== 'gojo-satoru') {
+                } else {
                     art.textContent = p.emoji;
                 }
 

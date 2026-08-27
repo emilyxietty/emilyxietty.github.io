@@ -173,32 +173,6 @@ body.is-picker .nf-logo {
 .profile-art--lavender { background-color: #6a4bd8; }
 .profile-art--blush    { background-color: #d6398c; }
 
-/* Gojo placeholder: white hair + blindfold, drawn in CSS.
-   Swap for an image you own via PROFILES['gojo-satoru'].image. */
-.profile-art--gojo {
-    background-image: linear-gradient(180deg, #0f1a2e 0 42%, #05070d 42% 60%, #0f1a2e 60%);
-    background-color: #0f1a2e;
-    font-size: 0;
-}
-.profile-art--gojo::before {
-    content: '';
-    position: absolute;
-    inset: 12% 22% auto;
-    height: 26%;
-    border-radius: 50% 50% 20% 20%;
-    background: #f4f7ff;
-    box-shadow: 0 0 22px rgba(120, 190, 255, .55);
-}
-.profile-art--gojo::after {
-    content: '∞';
-    position: absolute;
-    left: 50%; top: 51%;
-    transform: translate(-50%, -50%);
-    font-size: 30px;
-    color: #7ec8ff;
-    text-shadow: 0 0 12px #3ea8ff;
-}
-
 .profile-name {
     font-size: clamp(12px, 1.05vw, 16px);
     font-weight: 400;

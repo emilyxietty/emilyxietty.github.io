@@ -31,7 +31,7 @@
     },
     'gojo-satoru': {
       label: 'Gojo Satoru', emoji: '🕶️',
-      image: null,                    // CSS-drawn placeholder tile (see .profile-art--gojo)
+      image: ROOT + '/images/gojo.gif',
       landing: ROOT + '/pages/home.html',
       tint: 'sky'
     },
