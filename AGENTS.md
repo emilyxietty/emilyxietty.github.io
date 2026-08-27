@@ -91,8 +91,9 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   from `index.html` along with its filter/select markup. The matching
   JS handlers in `js/script.js` were also removed; don't re-add one
   without the other.
-- Picker (`index.html`) and home (`pages/home.html`) are dark Netflix
-  (`body.is-nf`, styles in `netflix.css`). Inner pages stay pastel but get
+- Only the picker (`index.html`) is dark Netflix (`body.is-nf`). The home
+  (`pages/home.html`, `body.is-pastel`) keeps the Netflix hero/rows layout
+  in the pastel palette (styles in `netflix.css`). Inner pages stay pastel but get
   a `.topbar` (EMILYXIE wordmark + pill navbar + profile chip) injected by
   `js/profile.js`.
 - `ghiblify/imgur/` exists for the extension, not the portfolio. No
