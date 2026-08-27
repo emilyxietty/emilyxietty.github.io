@@ -19,9 +19,9 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   avatar into every `.navbar`. Pages set `data-root` on `<html>` so it can
   build relative paths.
 - `css/netflix.css` — picker + home styles (dark, `.is-nf` shell).
-- `css/dark.css` — Netflix skin for the inner pages: redefines the
-  `style.css` palette variables and neutralises the scrapbook flourishes.
-  Loaded after `style.css` + `netflix.css` on every `pages/*.html`.
+- `css/dark.css` — optional Netflix (dark) skin for the inner pages.
+  Currently **not linked** anywhere: the inner pages are pastel, only the
+  picker + home are dark. Add it after `netflix.css` to darken a page.
 - `pages/` — sub-pages linked from sub-page navbars (`play.html` is kept
   on disk but unlinked for now):
   `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`, `newtab.html`.
@@ -91,8 +91,9 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   from `index.html` along with its filter/select markup. The matching
   JS handlers in `js/script.js` were also removed; don't re-add one
   without the other.
-- The whole site is now dark/Netflix-themed. `style.css` still holds the
-  original pastel palette; `dark.css` overrides it. To go back to pastel,
-  drop the `dark.css` link from `pages/*.html`.
+- Picker (`index.html`) and home (`pages/home.html`) are dark Netflix
+  (`body.is-nf`, styles in `netflix.css`). Inner pages stay pastel but get
+  a `.topbar` (EMILYXIE wordmark + pill navbar + profile chip) injected by
+  `js/profile.js`.
 - `ghiblify/imgur/` exists for the extension, not the portfolio. No
   HTML in this repo links to it.

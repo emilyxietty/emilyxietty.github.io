@@ -33,6 +33,20 @@
 .nav-profile--lavender { background: var(--lavender-soft); }
 .nav-profile--blush    { background: var(--blush-soft); }
 
+/* ─── inner pages: top bar = wordmark left, pastel pill nav right ── */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.topbar .nf-logo { font-size: 30px; }
+.topbar .navbar { align-self: auto; }
+@media (max-width: 760px) {
+    .topbar { justify-content: center; }
+}
+
 /* ─── dark shell shared by picker + home ───────────────────────── */
 .is-nf {
     --nf-bg: #141414;
@@ -61,6 +75,8 @@
 
 .nf-logo,
 .is-nf .nf-logo {
+    --nf-red: #e50914;
+    --ff-nf-logo: 'Bebas Neue', 'Oswald', Impact, 'Helvetica Neue', sans-serif;
     display: inline-flex;
     align-items: center;
     font-family: var(--ff-nf-logo);
