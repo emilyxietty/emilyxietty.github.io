@@ -25,6 +25,7 @@
     transition: transform .18s ease;
 }
 .nav-profile img { width: 100%; height: 100%; object-fit: cover; }
+.nav-profile--contain img { width: 65%; height: 65%; object-fit: contain; }
 .nav-profile:hover { transform: translateY(-2px) rotate(-4deg); }
 .nav-profile--sky      { background: var(--sky-soft); }
 .nav-profile--mint     { background: var(--mint-soft); }
@@ -159,6 +160,8 @@ body.is-picker .nf-logo {
     transition: transform .2s ease, border-color .2s ease;
 }
 .profile-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-art--contain img { width: 56%; height: 56%; object-fit: contain; image-rendering: auto; }
+.profile-art--contain { display: grid; place-items: center; }
 .profile:hover .profile-art,
 .profile:focus-visible .profile-art {
     transform: scale(1.06);
@@ -168,7 +171,7 @@ body.is-picker .nf-logo {
 
 /* Netflix-style colour blocks behind emoji-only tiles */
 .profile-art--sky      { background-color: #1d5fd1; }
-.profile-art--mint     { background-color: #2b8a5e; }
+.profile-art--mint     { background-color: #7fb89a; }
 .profile-art--butter   { background-color: #e6a418; }
 .profile-art--lavender { background-color: #6a4bd8; }
 .profile-art--blush    { background-color: #d6398c; }

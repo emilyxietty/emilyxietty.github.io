@@ -25,7 +25,8 @@
     },
     'ghibli-lover': {
       label: 'Ghibli Lover', emoji: '🌿',
-      image: ROOT + '/ghiblify/backgrounds/my-neighbour-totoro/my-neighbor-totoro-tree.webp',
+      image: ROOT + '/images/soot_48.png',
+      fit: 'contain',                 // small transparent sprite: centre it on the tint
       landing: ROOT + '/pages/ghiblify.html',
       tint: 'mint'
     },
@@ -119,6 +120,7 @@
       var img = document.createElement('img');
       img.src = p.image;
       img.alt = '';
+      if (p.fit === 'contain') chip.classList.add('nav-profile--contain');
       chip.appendChild(img);
     } else {
       chip.textContent = p ? p.emoji : '👤';
