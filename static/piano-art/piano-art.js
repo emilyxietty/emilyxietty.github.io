@@ -1,0 +1,1216 @@
+'use strict';
+
+/*
+ * piano art: the whole page is a quiet instrument.
+ *
+ * The keyboard is laid out like two piano manuals. q to p are the white
+ * notes from middle C, with their sharps on the number row above them; z to m
+ * are the white notes an octave lower, with their sharps on the a to l row.
+ * Where a piano has no black key (4, 8, f, k) the key is a rest. Holding
+ * shift bows the note on strings instead of striking it, and caps lock
+ * keeps the strings on.
+ * While the mouse is moving, typed notes land (and sound) where it is.
+ * Each mark carries its note name in pen, and each note has its own colour.
+ * Touch and mouse play the white notes only: top half high, bottom half low,
+ * left to right going up, and the mark lands under your finger.
+ *
+ * The picture is the koi pond seen from above. A white key is an ivory koi
+ * marked in the note's colour that darts off and swims away; a black key floats a lily pad,
+ * now and then with a white lily on it; every note sends one ring of pen dots
+ * across the water, and a bowed note is a long brush stroke.
+ * The koi and lilies are painted the way js/pond.js paints them: flat washes
+ * first, then pen work in characters. Everything fades, and the water goes
+ * back to being empty.
+ * Nothing is kept: one canvas is repainted each frame from the list of
+ * living marks, and the loop stops when the list is empty.
+ */
+(function () {
+  var doc = document, win = window;
+  var canvas = doc.getElementById('paper');
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext('2d');
+  var hint = doc.getElementById('hint');
+  var grain = doc.querySelector('.grain');
+
+  var FONT = "'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+  var WATER = '#d6e5df';
+  var INK = '60,58,57';
+  var PALE = '244,241,234';
+  var TAU = Math.PI * 2;
+
+  /* one pigment per note name, the same in every octave. a sharp takes its
+     note's colour, a little deeper */
+  var NOTE_PIG = {
+    c: [238, 196, 66],     // yellow
+    d: [112, 170, 220],    // light blue
+    e: [236, 142, 172],    // pink
+    f: [216, 66, 58],      // red
+    g: [92, 152, 90],      // green
+    a: [140, 38, 50],      // dark red
+    b: [38, 60, 124]       // dark blue
+  };
+  var NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+  var PIGMENTS = NAMES.map(function (n) {
+    var c = NOTE_PIG[n.charAt(0)], k = n.length > 1 ? 0.8 : 1;
+    return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
+  });
+  /* dark washes get their note name in pale ink so it can still be read */
+  var DARK = PIGMENTS.map(function (c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] < 95; });
+
+  /* the computer keyboard as two piano manuals: each row is
+     [letters, stagger of the physical row, midi notes (null = no black key)] */
+  var LAYOUT = [
+    ['1234567890', 0,    [58, 61, 63, null, 66, 68, 70, null, 73, 75]],   // sharps of the upper manual
+    ['qwertyuiop', 0.5,  [60, 62, 64, 65, 67, 69, 71, 72, 74, 76]],       // middle C upward
+    ['asdfghjkl',  0.75, [46, 49, 51, null, 54, 56, 58, null, 61]],       // sharps of the lower manual
+    ['zxcvbnm',    1.25, [48, 50, 52, 53, 55, 57, 59]]                    // the octave below
+  ];
+  var ROW_Y = [0.24, 0.37, 0.58, 0.71];             // where each row lands on the page
+  var MAX_MARKS = 70;
+
+  var byCode = {};       // KeyboardEvent.code -> key
+  var naturals = [[], []];   // the white notes, upper then lower, for pointing
+  (function () {
+    var r, c, row, ch, midi, sharp, key;
+    for (r = 0; r < LAYOUT.length; r++) {
+      row = LAYOUT[r];
+      sharp = r % 2 === 0;
+      for (c = 0; c < row[0].length; c++) {
+        ch = row[0].charAt(c);
+        midi = row[2][c];
+        key = {
+          ch: ch, row: r, x: c + row[1] + 0.5, midi: midi,
+          name: midi == null ? '·' : NAMES[midi % 12],      // what is penned on the water
+          pig: midi == null ? 0 : midi % 12,
+          /* white keys are koi, black keys float pads, a gap is only a raindrop */
+          kind: midi == null ? 'rest' : sharp ? 'pad' : 'koi',
+          size: r < 2 ? 0.6 : 0.82                           // low notes are larger
+        };
+        byCode[(ch >= '0' && ch <= '9' ? 'Digit' : 'Key') + ch.toUpperCase()] = key;
+        if (!sharp) naturals[r < 2 ? 0 : 1].push(key);
+      }
+    }
+  })();
+
+  var DPR = 1, W = 0, H = 0, S = 1;
+  var ground = null;     // the empty water, painted once per size
+  var marks = [];
+  var running = false;
+  var played = false;
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function easeOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
+  function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+  function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+  /* in over `inT` seconds, hold, then out over the last `outFrac` of the life */
+  function fade(t, life, inT, outFrac) {
+    if (t <= 0 || t >= life) return 0;
+    var a = smooth(t / inT);
+    var o = life * (1 - outFrac);
+    if (t > o) a *= 1 - smooth((t - o) / (life - o));
+    return a;
+  }
+
+  /* ─── washes ───────────────────────────────────────────────────── */
+
+  /* a wobbly closed shape: a circle pushed about by a few slow waves */
+  function blobPath(g, x, y, r, p, jit) {
+    var n = 26, pts = [], i, th, rr, a, b;
+    for (i = 0; i < n; i++) {
+      th = i / n * TAU;
+      rr = r * (1 + 0.14 * Math.sin(th * 2 + p[0]) + 0.09 * Math.sin(th * 3 + p[1]) +
+                0.05 * Math.sin(th * 5 + p[2]) + rnd(-jit, jit));
+      pts.push([x + Math.cos(th) * rr, y + Math.sin(th) * rr]);
+    }
+    g.beginPath();
+    a = pts[n - 1]; b = pts[0];
+    g.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    for (i = 0; i < n; i++) {
+      a = pts[i]; b = pts[(i + 1) % n];
+      g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+    g.closePath();
+  }
+
+  /* one wash, painted once into its own small canvas: many thin layers of
+     the same wobbly shape so the edge feathers, a few darker pools inside,
+     and pigment gathered at the rim the way a wet edge dries */
+  var BLOB_R = 110;
+  var blobs = {};
+
+  function makeBlob(col) {
+    var half = BLOB_R * 1.3;
+    var c = doc.createElement('canvas');
+    c.width = c.height = Math.ceil(half * 2 * DPR);
+    var g = c.getContext('2d');
+    g.scale(DPR, DPR);
+    var p = [rnd(0, TAU), rnd(0, TAU), rnd(0, TAU)];
+    var i, r, a, d, gr;
+    for (i = 0; i < 12; i++) {
+      r = BLOB_R * rnd(0.8, 1);
+      blobPath(g, half + rnd(-3, 3), half + rnd(-3, 3), r, p, 0.05);
+      g.fillStyle = rgba(col, 0.05);
+      g.fill();
+    }
+    for (i = 0; i < 5; i++) {
+      a = rnd(0, TAU); d = rnd(0, 0.45) * BLOB_R;
+      blobPath(g, half + Math.cos(a) * d, half + Math.sin(a) * d, BLOB_R * rnd(0.25, 0.5),
+               [rnd(0, TAU), rnd(0, TAU), rnd(0, TAU)], 0.06);
+      g.fillStyle = rgba(col, 0.045);
+      g.fill();
+    }
+    blobPath(g, half, half, BLOB_R * 0.97, p, 0);
+    gr = g.createRadialGradient(half, half, BLOB_R * 0.6, half, half, BLOB_R * 1.15);
+    gr.addColorStop(0, rgba(col, 0));
+    gr.addColorStop(0.8, rgba(col, 0.13));
+    gr.addColorStop(1, rgba(col, 0.2));
+    g.fillStyle = gr;
+    g.fill();
+    return { c: c, half: half };
+  }
+
+  function blobFor(pig) {
+    var list = blobs[pig] || (blobs[pig] = []);
+    if (list.length < 3) { list.push(makeBlob(PIGMENTS[pig])); return list[list.length - 1]; }
+    return list[(Math.random() * list.length) | 0];
+  }
+
+  /* stamp a wash: size 1 is BLOB_R css px across the radius */
+  function stamp(m, b, x, y, sx, sy, rot, alpha, over) {
+    if (alpha <= 0.004) return;
+    ctx.globalCompositeOperation = over ? 'source-over' : 'multiply';   // laid on top, or soaked in
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
+    if (rot) ctx.rotate(rot);
+    ctx.drawImage(b.c, -b.half * sx, -b.half * sy, b.half * 2 * sx, b.half * 2 * sy);
+  }
+
+  /* one pen character */
+  function pen(ch, x, y, alpha, size, pale) {
+    if (alpha <= 0.004) return;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.font = (size || 11) + 'px ' + FONT;
+    ctx.fillStyle = 'rgba(' + (pale ? PALE : INK) + ',' + alpha.toFixed(3) + ')';
+    ctx.fillText(ch, x, y);
+  }
+
+  /* ─── a koi from above ─────────────────────────────────────────── */
+
+  /* the same fish the pond has. all measures are fractions of its length:
+     x runs from the nose (0) to the tip of the tail (1), y is sideways */
+  var XT = 0.72;                                   // where the tail fin begins
+  var BW = 0.086;                                  // half-width at the shoulders
+  var BODY = [[0, 0], [0.012, 0.3], [0.04, 0.56], [0.09, 0.8], [0.15, 0.94], [0.23, 1],
+              [0.34, 0.94], [0.46, 0.78], [0.58, 0.55], [0.67, 0.37], [XT, 0.29]];
+  var FINS = [
+    { x: 0.2, a: 0.74, len: 0.18, wid: 0.052, rays: 7 },     // pectoral
+    { x: 0.52, a: 0.5, len: 0.085, wid: 0.03, rays: 4 }      // pelvic
+  ];
+  var IVORY = [251, 246, 236], SUMI = [38, 37, 36];
+  var KOI_L = 150;                                 // the length a koi is painted at
+  var kois = {}, pads = {}, lilies = {};
+
+  function mix(a, b, t) {
+    return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+  }
+  function bodyW(x) {
+    if (x <= 0) return 0;
+    for (var i = 1; i < BODY.length; i++) {
+      if (x <= BODY[i][0]) {
+        var a = BODY[i - 1], b = BODY[i];
+        return (a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])) * BW;
+      }
+    }
+    return BODY[BODY.length - 1][1] * BW;
+  }
+  function tailOuter(x) {
+    var t = (x - XT) / (1 - XT);
+    var o = bodyW(XT) + 0.125 * Math.pow(Math.max(t, 0), 0.75);
+    if (t > 0.8) o *= 1 - 0.6 * Math.pow((t - 0.8) / 0.2, 2);
+    return o;
+  }
+  function tailInner(x) {                           // the notch of the fork
+    var t = (x - XT) / (1 - XT);
+    return t > 0.45 ? 0.1 * Math.pow((t - 0.45) / 0.55, 1.2) : 0;
+  }
+  function finW(f, s) {                             // half-width of a fin, root (0) to tip (1)
+    return f.wid * (0.1 + 0.9 * Math.pow(s, 0.7)) * Math.sqrt(Math.max(0, 1 - Math.pow(s, 3.2)));
+  }
+
+  /* one side of a symmetric outline, mirrored into a closed path */
+  function mirrored(g, half, L) {
+    var i;
+    g.beginPath();
+    for (i = 0; i < half.length; i++) g.lineTo(half[i][0] * L, half[i][1] * L);
+    for (i = half.length - 1; i >= 0; i--) if (half[i][1] > 0) g.lineTo(half[i][0] * L, -half[i][1] * L);
+    g.closePath();
+  }
+  function bodyHalf() {
+    var half = [[0, 0]], x;
+    [0.006, 0.012, 0.025, 0.04, 0.065, 0.09, 0.125, 0.16, 0.205, 0.25].forEach(function (v) { half.push([v, bodyW(v)]); });
+    for (x = 0.3; x < XT; x += 0.04) half.push([x, bodyW(x)]);
+    half.push([XT + 0.015, bodyW(XT)]);
+    return half;
+  }
+  function tailHalf() {
+    var half = [[XT - 0.04, bodyW(XT - 0.04) * 0.9]], n = 12, i, t, x, te = 1;
+    for (t = 0.5; t <= 1; t += 0.005) {
+      x = XT + t * (1 - XT);
+      if (tailInner(x) >= tailOuter(x)) { te = t; break; }
+    }
+    for (i = 0; i <= n; i++) { x = XT + te * i / n * (1 - XT); half.push([x, tailOuter(x)]); }
+    for (i = n - 1; i >= 0; i--) { x = XT + (0.45 + (te - 0.45) * i / n) * (1 - XT); half.push([x, tailInner(x)]); }
+    return half;
+  }
+  function finHalf(f) {                             // in the fin's own frame: along it, across it
+    return [0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.97, 1].map(function (v) { return [v * f.len, finW(f, v)]; });
+  }
+
+  /* every koi is the same ivory fish; only its markings carry the note's
+     colour. three ways the markings can fall, as loose ellipses in the same
+     units as the body (whatever spills past the outline is trimmed by it) */
+  var MARKINGS = [
+    [ { x: 0.082, y: 0.004, rx: 0.046, ry: 0.044 }, { x: 0.27, y: -0.02, rx: 0.08, ry: 0.085 },     // saddles, nose to tail
+      { x: 0.47, y: 0.06, rx: 0.075, ry: 0.05 }, { x: 0.645, y: -0.012, rx: 0.044, ry: 0.05 } ],
+    [ { x: 0.2, y: 0.045, rx: 0.07, ry: 0.06 }, { x: 0.42, y: -0.035, rx: 0.085, ry: 0.07 },        // three along the back
+      { x: 0.62, y: 0.02, rx: 0.05, ry: 0.05 } ],
+    [ { x: 0.1, y: 0, rx: 0.05, ry: 0.052 }, { x: 0.36, y: 0.03, rx: 0.06, ry: 0.05 },              // a crown and two spots
+      { x: 0.6, y: -0.015, rx: 0.048, ry: 0.045 } ]
+  ];
+  var INK_LINE = '#6b645c', INK_IVORY = '#8b8378';
+
+  function wobble(p, th) {                          // a marking's edge is never a clean ellipse
+    return 1 + 0.2 * Math.sin(th * 2 + p.x * 40) + 0.12 * Math.sin(th * 3 + p.y * 90 + 1) +
+           0.07 * Math.sin(th * 5 + p.x * 17);
+  }
+  function inMarking(spots, x, y) {
+    for (var i = spots.length - 1; i >= 0; i--) {
+      var p = spots[i], u = (x - p.x) / p.rx, v = (y - p.y) / p.ry;
+      if (Math.sqrt(u * u + v * v) < wobble(p, Math.atan2(v, u))) return true;
+    }
+    return false;
+  }
+  /* grow > 1 spreads the shape past the marking, turn skews its wobble, so
+     one marking can be laid down as several glazes that do not line up */
+  function markingPath(g, p, L, grow, turn) {
+    var n = 18, i, th, k;
+    g.beginPath();
+    for (i = 0; i < n; i++) {
+      th = i / n * TAU; k = wobble(p, th + turn) * grow;
+      g.lineTo((p.x + Math.cos(th) * p.rx * k) * L, (p.y + Math.sin(th) * p.ry * k) * L);
+    }
+    g.closePath();
+  }
+
+  /* a koi, nose at the left, painted once: thin ivory washes for the tail
+     and fins, a fuller one for the body, the note's colour as markings on
+     its back, and then the pen work: outline, scales, eyes, barbels, rays */
+  function makeKoi(col) {
+    var L = KOI_L, pad = 14, hh = Math.ceil(L * 0.27) + pad;
+    var c = doc.createElement('canvas');
+    var w = L + pad * 2, h = hh * 2;
+    c.width = Math.ceil(w * DPR);
+    c.height = Math.ceil(h * DPR);
+    var g = c.getContext('2d');
+    g.scale(DPR, DPR);
+    g.translate(pad, hh);
+    g.lineJoin = 'round';
+
+    var spots = MARKINGS[(Math.random() * MARKINGS.length) | 0];
+    var spotInk = 'rgb(' + mix(col, SUMI, 0.42).join(',') + ')';     // pen work over a marking
+    var ink = INK_LINE;
+    var fs = 7.5, dx = fs * 0.6, dy = fs * 0.96, step = 0.68 * fs / L;
+    var i, k, r, cc, x, y, s, th, rr, n, a, e;
+
+    function put(px, py, ch, alpha, turn) {
+      g.save();
+      g.translate(px, py);
+      if (turn) g.rotate(turn);
+      g.globalAlpha = alpha;
+      g.fillText(ch, 0, 0);
+      g.restore();
+    }
+
+    /* washes */
+    g.fillStyle = rgba(IVORY, 0.36);
+    g.strokeStyle = rgba(IVORY, 0.12);
+    g.lineWidth = 4;
+    mirrored(g, tailHalf(), L); g.stroke(); g.fill();
+    FINS.forEach(function (f) {
+      [1, -1].forEach(function (side) {
+        g.save();
+        g.translate(f.x * L, side * bodyW(f.x) * 0.72 * L);
+        g.rotate(side * f.a);
+        mirrored(g, finHalf(f), L); g.stroke(); g.fill();
+        g.restore();
+      });
+    });
+
+    mirrored(g, bodyHalf(), L);
+    g.strokeStyle = rgba(IVORY, 0.22);
+    g.lineWidth = 5;
+    g.stroke();
+    g.fillStyle = rgba(IVORY, 0.82);
+    g.fill();
+
+    g.save();
+    g.clip();
+    spots.forEach(function (p) {                     // the markings: a bleed, the wash, its wet edge, a pool
+      g.fillStyle = rgba(col, 0.17);
+      markingPath(g, p, L, 1.1, 0.5); g.fill();
+      g.fillStyle = rgba(col, 0.46);
+      markingPath(g, p, L, 1, 0); g.fill();
+      g.strokeStyle = rgba(col, 0.3);
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.fillStyle = rgba(col, 0.22);
+      markingPath(g, p, L, 0.62, 1.4); g.fill();
+    });
+    mirrored(g, bodyHalf(), L);                      // the sides fall away into shade
+    g.strokeStyle = 'rgba(96, 110, 104, 0.12)';
+    g.lineWidth = L * 0.036;
+    g.stroke();
+    g.restore();
+
+    /* pen work */
+    g.font = '400 ' + fs + 'px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = ink;
+
+    var cols = Math.ceil(XT * L / dx), R = Math.ceil(BW * L / dy) + 1, used = {};
+    function cell(col2, row, ch, alpha) {
+      used[col2 + ',' + row] = 1;
+      put((col2 + 0.5) * dx, row * dy, ch, alpha);
+    }
+    var eyeC = Math.round(0.082 * L / dx - 0.5);
+    var eyeR = Math.max(1, Math.floor(bodyW((eyeC + 0.5) * dx / L) * L / dy - 0.62));
+    var gillC = Math.round(0.162 * L / dx - 0.5);
+
+    cell(-1, 0, ')', 0.85);                          // the nose
+    cell(-2, -1, '~', 0.45);                         // barbels
+    cell(-2, 1, '~', 0.45);
+
+    for (cc = 0; cc < cols; cc++) {
+      var xm = (cc + 0.5) * dx / L;
+      if (xm >= XT) break;
+      var wa = bodyW(cc * dx / L) * L, wb = bodyW((cc + 1) * dx / L) * L, wm = bodyW(xm) * L;
+      var ra = Math.round(wa / dy), rb = Math.round(wb / dy), rm = Math.round(wm / dy);
+      /* the edge: the stroke that sits where the outline crosses the cell */
+      if (Math.abs(wb - wa) < dy * 0.75) {
+        if (rm > 0) {
+          var f2 = wm / dy - rm;
+          cell(cc, rm, f2 < -0.17 ? '¯' : f2 > 0.17 ? '_' : '-', 0.62);
+          cell(cc, -rm, f2 > 0.17 ? '¯' : f2 < -0.17 ? '_' : '-', 0.62);
+        }
+      } else {
+        var wide = wb > wa;
+        for (r = Math.min(ra, rb) + 1; r <= Math.max(ra, rb); r++) {
+          cell(cc, r, wide ? '/' : '\\', 0.62);
+          cell(cc, -r, wide ? '\\' : '/', 0.62);
+        }
+      }
+      for (r = -R; r <= R; r++) {
+        if (used[cc + ',' + r]) continue;
+        var odd = (cc + Math.abs(r)) % 2;
+        if (Math.abs(r) * dy >= wm - 0.55 * dy) continue;
+        var on = inMarking(spots, xm, r * dy / L);
+        if (cc === gillC && r !== 0) {               // gill covers
+          g.fillStyle = on ? spotInk : INK_LINE;
+          cell(cc, r, '(', 0.62);
+        } else if (xm < 0.15) {                      // the head is smooth, but for the eyes
+          if (cc === eyeC && Math.abs(r) === eyeR) {
+            g.fillStyle = 'rgb(' + SUMI.join(',') + ')';
+            cell(cc, r, 'o', 0.95);
+          } else if (on && !odd) {
+            g.fillStyle = spotInk;
+            cell(cc, r, ':', 0.6);
+          }
+        } else if (r === 0) {                        // dorsal ridge
+          g.fillStyle = on ? spotInk : INK_LINE;
+          if (cc % 2 === 0) cell(cc, 0, '-', 0.5);
+        } else if (!odd) {                           // scales
+          g.fillStyle = on ? spotInk : INK_IVORY;
+          cell(cc, r, '(', on ? 0.8 : 0.58);
+        }
+        g.fillStyle = ink;
+      }
+    }
+
+    /* tail rays: dashes fanning out from the root of the tail */
+    var ox = XT - 0.07, dth = 0.05;
+    for (k = 0; k < 10; k++) {
+      th = 0.035 + k * dth;
+      for (i = 0, rr = 0.075 + (k % 2) * step * 0.5; rr < 0.42; rr += step, i++) {
+        x = ox + rr * Math.cos(th); y = rr * Math.sin(th);
+        if (x < XT - 0.005 || x >= 1) continue;
+        if (y > tailOuter(x) - 0.007 || y < tailInner(x) + 0.005) continue;
+        if (k % 2 && rr * dth * L < 3.4) continue;   // rays merge near the root
+        s = (x - XT) / (1 - XT);
+        put(x * L, y * L, '-', (0.74 - 0.46 * s) * (i % 4 === 3 ? 0.45 : 1), th);
+        put(x * L, -y * L, '-', (0.74 - 0.46 * s) * (i % 4 === 1 ? 0.45 : 1), -th);
+      }
+    }
+
+    /* fin rays, in each fin's own frame */
+    FINS.forEach(function (f) {
+      [1, -1].forEach(function (side) {
+        g.save();
+        g.translate(f.x * L, side * bodyW(f.x) * 0.72 * L);
+        g.rotate(side * f.a);
+        for (k = 0; k < f.rays; k++) {
+          e = -0.78 + 1.56 * k / (f.rays - 1);
+          for (i = 0, s = 0.2 + (k % 2) * 0.03; s < 0.95; s += step / f.len, i++) {
+            if (k % 2 && finW(f, s) * 1.56 / (f.rays - 1) * L < 3.2) continue;
+            put(s * f.len * L, e * finW(f, s) * L, '-', (0.7 - 0.42 * s) * (i % 4 === 2 ? 0.5 : 1),
+                Math.atan2(e * (finW(f, s + 0.02) - finW(f, s - 0.02)), 0.04 * f.len));
+          }
+        }
+        g.restore();
+      });
+    });
+
+    return { c: c, w: w, h: h, pad: pad, L: L };
+  }
+
+  /* a koi is drawn in thin slices across its length, each pushed sideways by
+     a wave that runs from head to tail, so the one painting can swim */
+  var SLICES = 20;
+  function swim(m, alpha) {
+    if (alpha <= 0.004) return;
+    var b = m.b, k = m.len / b.L;
+    var cs = Math.cos(m.th + Math.PI) * k * DPR, sn = Math.sin(m.th + Math.PI) * k * DPR;
+    var pw = Math.ceil(b.c.width / SLICES), i, sx, u, off;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(cs, sn, -sn, cs, m.px * DPR, m.py * DPR);
+    for (i = 0; i < SLICES; i++) {
+      sx = i * pw;
+      if (sx >= b.c.width) break;
+      u = clamp(((sx + pw / 2) / DPR - b.pad) / b.L, 0, 1);
+      off = b.L * (0.006 + 0.07 * u * u) * Math.sin(m.phase - u * 5);
+      ctx.drawImage(b.c, sx, 0, Math.min(pw, b.c.width - sx), b.c.height,
+                    sx / DPR - b.pad - b.L / 2, -b.h / 2 + off, Math.min(pw, b.c.width - sx) / DPR + 0.4, b.h);
+    }
+  }
+
+  /* ─── lily pads, and the lily some of them carry ───────────────── */
+
+  var FLOWER_R = 100;
+
+  function sheet(half) {
+    var c = doc.createElement('canvas');
+    c.width = c.height = Math.ceil(half * 2 * DPR);
+    var g = c.getContext('2d');
+    g.scale(DPR, DPR);
+    return { c: c, g: g, half: half };
+  }
+
+  /* a lily pad: a round leaf with one narrow slit, a wet rim, and veins
+     lifted out of the wash with a damp brush */
+  function makePad(col) {
+    var R = FLOWER_R * 0.8;
+    var s = sheet(FLOWER_R), g = s.g, h = s.half;
+    var p = [rnd(0, TAU), rnd(0, TAU), rnd(0, TAU)];
+    var notch = rnd(0.13, 0.22), at = rnd(0, TAU);
+    var n = 32, i, j, th, rr, gr;
+
+    function leaf(scale, jit) {
+      g.beginPath();
+      g.moveTo(h + Math.cos(at) * R * 0.1, h + Math.sin(at) * R * 0.1);
+      for (j = 0; j <= n; j++) {
+        th = at + notch / 2 + (TAU - notch) * j / n;
+        rr = R * scale * (1 + 0.05 * Math.sin(th * 2 + p[0]) + 0.035 * Math.sin(th * 3 + p[1]) +
+                          0.02 * Math.sin(th * 5 + p[2]) + rnd(-jit, jit));
+        g.lineTo(h + Math.cos(th) * rr, h + Math.sin(th) * rr);
+      }
+      g.closePath();
+    }
+
+    for (i = 0; i < 9; i++) {
+      leaf(rnd(0.9, 1), 0.018);
+      g.fillStyle = rgba(col, 0.055);
+      g.fill();
+    }
+    leaf(0.98, 0);
+    gr = g.createRadialGradient(h, h, R * 0.5, h, h, R * 1.05);
+    gr.addColorStop(0, rgba(col, 0));
+    gr.addColorStop(0.85, rgba(col, 0.14));
+    gr.addColorStop(1, rgba(col, 0.2));
+    g.fillStyle = gr;
+    g.fill();
+
+    g.globalCompositeOperation = 'destination-out';
+    g.lineCap = 'round';
+    g.lineWidth = 1.3;
+    g.strokeStyle = 'rgba(0,0,0,0.28)';
+    for (i = 0; i < 7; i++) {
+      th = at + notch / 2 + (TAU - notch) * (i + 0.5) / 7 + rnd(-0.07, 0.07);
+      g.beginPath();
+      g.moveTo(h + Math.cos(th) * R * 0.16, h + Math.sin(th) * R * 0.16);
+      g.lineTo(h + Math.cos(th) * R * 0.8, h + Math.sin(th) * R * 0.8);
+      g.stroke();
+    }
+    return s;
+  }
+
+  /* the pond's white water lily: two rings of narrow pointed petals, each a
+     white wash with a wet edge, a cool shade down one side and a little of
+     the heart's yellow at its base; edges and ribs in pen dashes; the heart
+     a pool of yellow ringed with stamens */
+  var LILY = {
+    white: [254, 252, 247], cool: [240, 242, 248], shade: [176, 186, 208], throat: [226, 226, 150],
+    heart: [242, 196, 78], pool: [224, 132, 52], ink: '#857f7a', stamen: '#a9602c', star: '#96481f'
+  };
+  var LILY_R = 44;
+
+  function makeLily() {
+    var r = LILY_R, sh = sheet(r * 1.25), x = sh.g, seed = rnd(0, 10);
+    var rings = [[10, 1, 0.21, 0.14], [8, 0.68, 0.18, 0.08]], fs = 8.5;
+    var n, i, k, s, len, wid, base, turn, tone, pts, px, py, g;
+    function hash(a, b) { var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }
+    function mark(ch, mx, my, th, a) {
+      x.save(); x.translate(mx, my); x.rotate(th); x.globalAlpha = a; x.fillText(ch, 0, 0); x.restore();
+    }
+    /* a petal, base to tip along +x: widest a third of the way out, then a long point */
+    function edge(v) { return wid * Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.72)), 0.85); }
+    function petal() {
+      x.beginPath();
+      for (s = 0; s <= 1.001; s += 1 / 14) x.lineTo(base + (len - base) * s, edge(s));
+      for (s = 1; s >= -0.001; s -= 1 / 14) x.lineTo(base + (len - base) * s, -edge(s));
+      x.closePath();
+    }
+
+    x.translate(sh.half, sh.half);
+    x.lineJoin = 'round';
+    x.font = '400 ' + fs + 'px ' + FONT;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+
+    /* the shade it throws on the pad */
+    x.fillStyle = 'rgba(58, 92, 84, 0.1)';
+    x.beginPath(); x.ellipse(-r * 0.1, r * 0.14, r * 0.92, r * 0.86, 0, 0, TAU); x.fill();
+    x.beginPath(); x.ellipse(-r * 0.07, r * 0.1, r * 0.7, r * 0.64, 0, 0, TAU); x.fill();
+
+    for (k = 0; k < rings.length; k++) {
+      n = rings[k][0];
+      for (i = 0; i < n; i++) {
+        len = r * rings[k][1] * (0.88 + 0.16 * hash(i * 1.7 + k * 9, seed * 31));
+        wid = r * rings[k][2] * (0.9 + 0.2 * hash(i * 2.3 + k * 5, seed * 17));
+        base = r * rings[k][3];
+        turn = (i + k * 0.5) / n * TAU + seed * 5 + (hash(i * 3.1, k + seed * 7) - 0.5) * 0.22;
+        tone = hash(i * 5.3 + k, seed * 11);
+        x.save();
+        x.rotate(turn);
+        x.globalAlpha = 1;
+
+        petal();
+        x.strokeStyle = rgba(LILY.white, 0.3);        // a wet edge
+        x.lineWidth = 3;
+        x.stroke();
+        x.fillStyle = rgba(tone < 0.4 ? LILY.cool : LILY.white, 0.9);
+        x.fill();
+
+        x.save();
+        x.clip();
+        g = x.createLinearGradient(base, 0, len, 0);  // the side turned from the sun
+        g.addColorStop(0, rgba(LILY.shade, 0.5));
+        g.addColorStop(1, rgba(LILY.shade, 0.12));
+        x.fillStyle = g;
+        x.fillRect(base, Math.sin(turn) > 0 ? -wid * 1.2 : wid * 0.06, len - base, wid * 1.14);
+        g = x.createLinearGradient(base, 0, base + (len - base) * 0.5, 0);   // the heart's yellow, run a little way up
+        g.addColorStop(0, rgba(LILY.throat, 0.5));
+        g.addColorStop(1, rgba(LILY.throat, 0));
+        x.fillStyle = g;
+        x.fillRect(base, -wid, (len - base) * 0.5, wid * 2);
+        x.restore();
+
+        /* pen work: dashes along both edges, turned to follow them, and down the rib */
+        x.fillStyle = LILY.ink;
+        pts = Math.max(3, Math.round((len - base) / (fs * 0.66)));
+        for (s = 0; s < pts; s++) {
+          px = (s + 0.6) / (pts + 0.2);
+          py = Math.atan2(edge(px + 0.04) - edge(px - 0.04), (len - base) * 0.08);
+          mark('-', base + (len - base) * px, edge(px), py, 0.62 - 0.2 * tone);
+          mark('-', base + (len - base) * px, -edge(px), -py, 0.62 - 0.2 * tone);
+        }
+        for (s = 0.42; s < 0.85; s += fs * 0.9 / (len - base)) mark('-', base + (len - base) * s, 0, 0, 0.26);
+        x.restore();
+      }
+    }
+
+    /* the heart */
+    x.globalAlpha = 1;
+    x.fillStyle = rgba(LILY.heart, 0.3);
+    x.beginPath(); x.arc(0, 0, r * 0.27, 0, TAU); x.fill();
+    x.fillStyle = rgba(LILY.heart, 0.94);
+    x.beginPath();
+    for (i = 0; i <= 24; i++) {
+      s = r * 0.2 * (1 + 0.1 * Math.sin(i / 24 * TAU * 3 + seed * 20));
+      x.lineTo(Math.cos(i / 24 * TAU) * s, Math.sin(i / 24 * TAU) * s);
+    }
+    x.closePath(); x.fill();
+    x.fillStyle = rgba(LILY.pool, 0.55);
+    x.beginPath(); x.ellipse(r * 0.04, r * 0.05, r * 0.11, r * 0.09, seed * 6, 0, TAU); x.fill();
+    x.fillStyle = LILY.stamen;
+    n = 9;
+    for (i = 0; i < n; i++) {
+      s = (i + 0.5) / n * TAU + seed * 9;
+      mark("'", Math.cos(s) * r * 0.2, Math.sin(s) * r * 0.2, s + Math.PI / 2, 0.85);
+    }
+    x.fillStyle = LILY.star;
+    mark('*', 0, r * 0.03, seed * 3, 0.8);
+    return sh;
+  }
+
+  /* a couple of paintings of each thing are kept and reused */
+  function pick(cache, id, make, arg) {
+    var list = cache[id] || (cache[id] = []);
+    if (list.length < 2) { list.push(make(arg)); return list[list.length - 1]; }
+    return list[(Math.random() * list.length) | 0];
+  }
+
+  /* ─── the marks ────────────────────────────────────────────────── */
+
+  var RING_CHARS = ['·', '·', '·', '.', '.', "'", '°'];
+  var LILY_ODDS = 0.35;            // how often a pad carries a lily
+  var PAD = 0.85;                  // how large a pad is drawn
+
+  function dots(n) {
+    var a = [], i;
+    for (i = 0; i < n; i++) {
+      a.push({ th: (i + rnd(-0.3, 0.3)) / n * TAU, ch: RING_CHARS[(Math.random() * RING_CHARS.length) | 0], w: rnd(0.6, 1) });
+    }
+    return a;
+  }
+
+  function spawn(key, x, y, bowed) {
+    var k = S * key.size * rnd(0.92, 1.08);
+    /* a bowed note is always a brush stroke */
+    var m = {
+      kind: bowed ? 'stroke' : key.kind, pig: key.pig, ch: key.name,
+      x: x, y: y, k: k, born: now(), rot: rnd(0, TAU), spin: rnd(-0.3, 0.3)
+    };
+    var i;
+
+    m.pale = DARK[m.pig] && (m.kind === 'pad' || m.kind === 'stroke');
+    if (m.kind === 'rest') {
+      m.life = 4.5;
+      m.ring = dots(12);
+    } else if (m.kind === 'koi') {
+      m.life = 11;
+      m.b = pick(kois, m.pig, makeKoi, PIGMENTS[m.pig]);
+      m.ring = dots(26);
+      m.len = 200 * k;
+      m.px = x; m.py = y; m.seen = 0;
+      /* off to one side or the other, never straight up or down the page */
+      m.th = (Math.random() < 0.5 ? 0 : Math.PI) + rnd(-0.7, 0.7);
+      m.curve = rnd(-0.14, 0.14);
+      m.phase = rnd(0, TAU);
+    } else if (m.kind === 'pad') {
+      m.life = 11;
+      m.b = pick(pads, m.pig, makePad, PIGMENTS[m.pig]);
+      m.ring = dots(26);
+      if (Math.random() < LILY_ODDS) m.lily = { b: pick(lilies, 0, makeLily), at: rnd(0, TAU), rot: rnd(0, TAU) };
+    } else {
+      m.life = 12;
+      k = m.k = k * 1.2;
+      m.len = rnd(260, 400) * k;
+      m.tilt = rnd(-0.22, 0.22);
+      m.bow = rnd(-34, 34) * k;
+      m.flip = Math.random() < 0.5 ? -1 : 1;
+      m.stamps = [];
+      for (i = 0; i < 15; i++) {
+        m.stamps.push({ b: blobFor(m.pig), rot: rnd(-0.3, 0.3), w: rnd(0.85, 1.15), dy: rnd(-3, 3) * k });
+      }
+    }
+
+    marks.push(m);
+    if (marks.length > MAX_MARKS) marks.shift();
+  }
+
+  function draw(m, t) {
+    var R = FLOWER_R * m.k;
+    var lx = m.x, ly = m.y;            // where the note's name is penned
+    var i, a, u, tt, s, r, cs, sn, px, py, g, open, dt, v, dart;
+
+    if (m.kind === 'koi') {
+      /* struck, it darts; then it settles into a slow, wandering swim */
+      dt = clamp(t - m.seen, 0, 0.05);
+      m.seen = t;
+      dart = Math.exp(-t / 0.7);
+      v = m.len * (0.2 + 0.85 * dart);
+      m.th += (m.curve + 0.12 * Math.sin(t * 0.7 + m.phase)) * dt;
+      m.px += Math.cos(m.th) * v * dt;
+      m.py += Math.sin(m.th) * v * dt;
+      m.phase += (3 + 10 * dart) * dt;
+      swim(m, fade(t, m.life, 0.4, 0.4));
+      /* its name swims beside it, on the side nearer the top of the page */
+      cs = -Math.sin(m.th); sn = Math.cos(m.th);
+      if (sn > 0) { cs = -cs; sn = -sn; }
+      lx = m.px + cs * m.len * 0.2;
+      ly = m.py + sn * m.len * 0.2;
+
+    } else if (m.kind === 'pad') {
+      a = fade(t, m.life, 0.5, 0.55);
+      open = easeOut(t / 2.4);
+      s = m.k * PAD * (0.5 + 0.5 * open);
+      stamp(m, m.b, m.x, m.y, s, s, m.rot + m.spin * 0.6 * open, 0.82 * a);
+      if (m.lily) {
+        /* the lily sits toward the rim and opens a moment after the pad */
+        tt = t - 0.7;
+        r = R * PAD * 0.8 * 0.42 * (0.5 + 0.5 * open);
+        if (tt > 0) {
+          u = easeOut(tt / 2.6);
+          s = R * PAD * 0.8 * 0.5 / LILY_R * (0.35 + 0.65 * u);
+          stamp(m, m.lily.b, m.x + Math.cos(m.lily.at) * r, m.y + Math.sin(m.lily.at) * r, s, s,
+                m.lily.rot + m.spin * u, a * smooth(tt / 0.8), true);
+        }
+        lx = m.x - Math.cos(m.lily.at) * r * 0.85;
+        ly = m.y - Math.sin(m.lily.at) * r * 0.85;
+      }
+
+    } else if (m.kind === 'stroke') {
+      a = fade(t, m.life, 0.2, 0.6);
+      cs = Math.cos(m.tilt); sn = Math.sin(m.tilt);
+      for (i = 0; i < m.stamps.length; i++) {
+        g = m.stamps[i];
+        u = i / (m.stamps.length - 1);
+        tt = t - u * 1.2;
+        if (tt <= 0) break;
+        px = (u - 0.5) * m.len * m.flip;
+        py = Math.sin(u * Math.PI) * m.bow + g.dy;
+        s = 0.3 * m.k * (0.55 + 0.45 * Math.sin(u * Math.PI)) * g.w;
+        stamp(m, g.b, m.x + px * cs - py * sn, m.y + px * sn + py * cs, s * 1.25, s * 0.6,
+              m.tilt + g.rot, 0.42 * a * smooth(tt / 0.45));
+      }
+    }
+
+    /* one ring of pen dots going out across the water from where it landed */
+    if (m.ring) {
+      u = t / 4.5;
+      if (u < 1) {
+        r = m.kind === 'rest' ? 8 + 44 * S * easeOut(u) : R * (0.4 + 1.2 * easeOut(u));
+        a = 0.55 * Math.pow(1 - u, 1.6) * smooth(t / 0.25);
+        for (i = 0; i < m.ring.length; i++) {
+          g = m.ring[i];
+          pen(g.ch, m.x + Math.cos(g.th) * r, m.y + Math.sin(g.th) * r * 0.94, a * g.w);
+        }
+      }
+    }
+
+    /* the name of the note, in pen */
+    pen(m.ch, lx, ly, (m.pale ? 0.85 : 0.62) * fade(t, m.life, 0.15, 0.55), 12, m.pale);
+  }
+
+  /* ─── the water ────────────────────────────────────────────────── */
+
+  function paintGround() {
+    ground = doc.createElement('canvas');
+    ground.width = canvas.width;
+    ground.height = canvas.height;
+    var g = ground.getContext('2d');
+    g.fillStyle = WATER;
+    g.fillRect(0, 0, ground.width, ground.height);
+    /* a few very large, very pale washes so the water is not flat */
+    var tones = [[150, 196, 190], [176, 206, 214], [196, 216, 196]];
+    var i, b, s, x, y;
+    g.globalCompositeOperation = 'multiply';
+    for (i = 0; i < 6; i++) {
+      b = makeBlob(tones[i % tones.length]);
+      s = rnd(2.2, 4.2) * Math.max(W, H) / 1200;
+      x = rnd(0, W); y = rnd(0, H);
+      g.globalAlpha = 0.3;
+      g.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
+      g.rotate(rnd(0, TAU));
+      g.drawImage(b.c, -b.half * s * 1.3, -b.half * s, b.half * 2 * s * 1.3, b.half * 2 * s);
+    }
+  }
+
+  function paintGrain() {
+    if (!grain) return;
+    var n = 110, c = doc.createElement('canvas');
+    c.width = c.height = n;
+    var g = c.getContext('2d'), img = g.createImageData(n, n), d = img.data, i, v;
+    for (i = 0; i < d.length; i += 4) {
+      v = Math.random();
+      d[i] = d[i + 1] = d[i + 2] = v < 0.5 ? 40 : 255;
+      d[i + 3] = Math.random() * 11;
+    }
+    g.putImageData(img, 0, 0);
+    grain.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+  }
+
+  function clear() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    if (ground && ground.width && ground.height) ctx.drawImage(ground, 0, 0);
+  }
+
+  function resize() {
+    var w = win.innerWidth, h = win.innerHeight;
+    var dpr = Math.min(win.devicePixelRatio || 1, 2);
+    if (!w || !h) return;                       // not laid out yet (a hidden tab)
+    if (w === W && h === H && dpr === DPR) return;
+    if (dpr !== DPR) { blobs = {}; kois = {}; pads = {}; lilies = {}; }
+    W = w; H = h; DPR = dpr;
+    S = clamp(Math.min(W, H) / 700, 0.78, 1.2);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    paintGround();
+    clear();
+    kick();
+  }
+
+  /* ─── the loop: only runs while something is on the water ──────── */
+
+  function now() { return (win.performance && performance.now ? performance.now() : Date.now()) / 1000; }
+
+  function frame() {
+    var t = now(), i, m, alive = [];
+    clear();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (i = 0; i < marks.length; i++) {
+      m = marks[i];
+      if (t - m.born < m.life) { draw(m, t - m.born); alive.push(m); }
+    }
+    marks = alive;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    if (marks.length) win.requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  function kick() {
+    if (running || !marks.length) return;
+    running = true;
+    win.requestAnimationFrame(frame);
+  }
+
+  /* ─── the sound: a soft, felted piano with the pedal down ──────── */
+
+  var ac = null, bus = null, wave = null;
+
+  function audio() {
+    if (ac) {
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    var AC = win.AudioContext || win.webkitAudioContext;
+    if (!AC) return null;
+    try { ac = new AC(); } catch (e) { return null; }
+
+    var out = ac.createDynamicsCompressor();
+    out.threshold.value = -20;
+    out.ratio.value = 4;
+    out.connect(ac.destination);
+
+    bus = ac.createGain();
+    bus.gain.value = 0.55;
+    bus.connect(out);
+
+    /* a long, dark room made from fading noise */
+    var len = Math.floor(ac.sampleRate * 3.6);
+    var buf = ac.createBuffer(2, len, ac.sampleRate), ch, d, i, lp;
+    for (ch = 0; ch < 2; ch++) {
+      d = buf.getChannelData(ch);
+      lp = 0;
+      for (i = 0; i < len; i++) {
+        lp += ((Math.random() * 2 - 1) - lp) * 0.22;      // soften the hiss
+        d[i] = lp * Math.pow(1 - i / len, 3) * 2.4;
+      }
+    }
+    var room = ac.createConvolver();
+    room.buffer = buf;
+    var send = ac.createGain();
+    send.gain.value = 0.5;
+    bus.connect(send);
+    send.connect(room);
+    room.connect(out);
+
+    /* a few gentle overtones: more bell than hammer */
+    var re = new Float32Array([0, 0, 0, 0, 0, 0, 0]);
+    var im = new Float32Array([0, 1, 0.42, 0.16, 0.08, 0.035, 0.015]);
+    wave = ac.createPeriodicWave(re, im);
+
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+
+  /* a note sits left or right in the room, where its mark is on the page */
+  function out(node, pan) {
+    if (pan && ac.createStereoPanner) {
+      var sp = ac.createStereoPanner();
+      sp.pan.value = pan;
+      node.connect(sp);
+      sp.connect(bus);
+    } else {
+      node.connect(bus);
+    }
+  }
+
+  function play(midi, pan) {
+    if (!audio()) return;
+    var t = ac.currentTime;
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var u = clamp((midi - 42) / 45, 0, 1);           // 0 low, 1 high
+    var peak = 0.3 - 0.12 * u;
+    var tau = 1.5 - 0.9 * u;                         // low notes ring longer
+    var end = t + tau * 6;
+
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.014);
+    g.gain.setTargetAtTime(0, t + 0.014, tau);
+
+    var lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.5;
+    lp.frequency.setValueAtTime(Math.min(f * 5, 5200), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(f * 2, 2600), t + 1.2);
+
+    var a = ac.createOscillator(), b = ac.createOscillator();
+    a.setPeriodicWave(wave);
+    b.setPeriodicWave(wave);
+    a.frequency.value = f;
+    b.frequency.value = f * 1.0028;                  // two strings, a hair apart
+    var bg = ac.createGain();
+    bg.gain.value = 0.45;
+
+    a.connect(g);
+    b.connect(bg);
+    bg.connect(g);
+    g.connect(lp);
+    out(lp, pan);
+    a.start(t); b.start(t);
+    a.stop(end); b.stop(end);
+    a.onended = function () { lp.disconnect(); };
+  }
+
+  /* the same note bowed: swells in, holds for as long as the key is down,
+     then fades. returns a handle whose stop() lifts the bow */
+  function bow(midi, pan) {
+    if (!audio()) return null;
+    var t = ac.currentTime;
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var u = clamp((midi - 42) / 45, 0, 1);
+
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.setTargetAtTime(0.085 - 0.03 * u, t, 0.22);
+
+    var lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(Math.min(f * 2, 1800), t);
+    lp.frequency.setTargetAtTime(Math.min(f * 4.5, 3400), t, 0.5);
+
+    /* a slow, shallow vibrato that arrives after the note has settled */
+    var lfo = ac.createOscillator(), depth = ac.createGain();
+    lfo.frequency.value = 4.8;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.setTargetAtTime(7, t + 0.35, 0.6);
+    lfo.connect(depth);
+
+    var oscs = [-7, 0, 6].map(function (cents) {
+      var o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = cents;
+      depth.connect(o.detune);
+      o.connect(g);
+      o.start(t);
+      return o;
+    });
+    lfo.start(t);
+    g.connect(lp);
+    out(lp, pan);
+
+    var done = false;
+    function stop() {
+      if (done) return;
+      done = true;
+      var n = ac.currentTime, end = n + 3.5;
+      g.gain.cancelScheduledValues(n);
+      g.gain.setTargetAtTime(0, n, 0.5);
+      oscs.forEach(function (o) { o.stop(end); });
+      lfo.stop(end);
+      oscs[0].onended = function () { lp.disconnect(); };
+    }
+    win.setTimeout(stop, 12000);      // never drone forever
+    return { stop: stop };
+  }
+
+  /* ─── playing ──────────────────────────────────────────────────── */
+
+  function note(key, x, y, bowed) {
+    var voice = null;
+    resize();                                   // no-op unless the size changed unnoticed
+    var pan = clamp((x / W - 0.5) * 1.4, -0.7, 0.7);
+    if (key.midi != null) {
+      if (bowed) voice = bow(key.midi, pan);
+      else play(key.midi, pan);
+    }
+    spawn(key, x, y, bowed && key.midi != null);
+    kick();
+    if (!played) {
+      played = true;
+      if (hint) hint.classList.add('is-gone');
+    }
+    return voice;
+  }
+
+  /* typing: the keyboard is a small map of the page */
+  function homeOf(key) {
+    var x = W * (0.1 + 0.8 * key.x / 11.25);
+    var y = H * ROW_Y[key.row];
+    return [clamp(x + rnd(-0.025, 0.025) * W, 24, W - 24), clamp(y + rnd(-0.045, 0.045) * H, 60, H - 40)];
+  }
+
+  /* pointing: white notes only. top half high, bottom half low, left to right going up */
+  function keyAt(x, y) {
+    var row = naturals[y < H * 0.5 ? 0 : 1];
+    return row[clamp(Math.floor(x / W * row.length), 0, row.length - 1)];
+  }
+
+  /* while the mouse is moving, typed notes land under it instead of on the
+     keyboard's map of the page. a short while after it stops, they go back */
+  var FOLLOW = 2.5;
+  var mouse = null;    // { x, y, t } of the last mouse move over the page
+
+  win.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    mouse = { x: e.clientX, y: e.clientY, t: now() };
+  });
+  doc.documentElement.addEventListener('pointerleave', function () { mouse = null; });
+
+  function placeOf(key) {
+    if (!mouse || now() - mouse.t > FOLLOW) return homeOf(key);
+    var j = 14 * S;
+    return [clamp(mouse.x + rnd(-j, j), 0, W), clamp(mouse.y + rnd(-j, j), 0, H)];
+  }
+
+  var held = {};       // key code -> true, or the bowed voice to stop on release
+  var fingers = {};    // pointer id -> letter under it
+
+  function release(code) {
+    var v = held[code];
+    if (v && v.stop) v.stop();
+    delete held[code];
+  }
+
+  win.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null;
+    if (!key || held[e.code]) return;
+    e.preventDefault();
+    resize();
+    var p = placeOf(key);
+    /* shift bows one note; caps lock keeps the bow out until it is turned off */
+    var bowed = e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock'));
+    held[e.code] = note(key, p[0], p[1], bowed) || true;
+  });
+
+  win.addEventListener('keyup', function (e) { release(e.code); });
+
+  win.addEventListener('blur', function () {
+    Object.keys(held).forEach(release);
+    fingers = {};
+  });
+
+  function pointerXY(e) {
+    var r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var p = pointerXY(e), key = keyAt(p[0], p[1]);
+    fingers[e.pointerId] = key.ch;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+    e.preventDefault();
+    note(key, p[0], p[1]);
+  });
+
+  /* drag a finger through the water: each new note it reaches plays */
+  canvas.addEventListener('pointermove', function (e) {
+    if (!fingers.hasOwnProperty(e.pointerId)) return;
+    var p = pointerXY(e), key = keyAt(p[0], p[1]);
+    if (key.ch === fingers[e.pointerId]) return;
+    fingers[e.pointerId] = key.ch;
+    note(key, p[0], p[1]);
+  });
+
+  function lift(e) { delete fingers[e.pointerId]; }
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+
+  /* ─── how to play: the "?" and the sheet it opens ──────────────── */
+
+  var helpBtn = doc.getElementById('help-btn');
+  var help = doc.getElementById('help');
+
+  /* the key map is drawn from the same table the keys are read from */
+  function drawKeymap() {
+    var map = doc.getElementById('keymap');
+    if (!map) return;
+    LAYOUT.forEach(function (row) {
+      var line = doc.createElement('div');
+      line.className = 'keymap-row';
+      line.style.setProperty('--off', row[1]);
+      row[0].split('').forEach(function (ch, c) {
+        var midi = row[2][c], cell = doc.createElement('span'), top = doc.createElement('b'), note = doc.createElement('i');
+        cell.className = 'keymap-key' + (midi == null ? ' is-rest' : '');
+        top.textContent = ch;
+        note.textContent = midi == null ? '·' : NAMES[midi % 12];
+        if (midi != null) note.style.background = rgba(PIGMENTS[midi % 12], 0.42);
+        cell.appendChild(top);
+        cell.appendChild(note);
+        line.appendChild(cell);
+      });
+      map.appendChild(line);
+    });
+  }
+
+  function setHelp(open) {
+    if (!help || !helpBtn) return;
+    help.hidden = !open;
+    helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    helpBtn.textContent = open ? '×' : '?';
+  }
+
+  if (help && helpBtn) {
+    drawKeymap();
+    helpBtn.addEventListener('click', function () { setHelp(help.hidden); helpBtn.blur(); });
+    win.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') setHelp(false);
+      else if (e.key === '?') setHelp(help.hidden);
+    });
+    /* playing on the water puts the sheet away; the keys still play while it is open */
+    canvas.addEventListener('pointerdown', function () { setHelp(false); });
+  }
+
+  /* ─── start ────────────────────────────────────────────────────── */
+
+  function start() {
+    paintGrain();
+    resize();
+    win.addEventListener('resize', resize);
+    /* the koi and lilies carry pen work: repaint them once the pen's font is in */
+    if (doc.fonts && doc.fonts.load) {
+      doc.fonts.load("12px 'DM Mono'").then(function () { kois = {}; lilies = {}; }, function () {});
+    }
+  }
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

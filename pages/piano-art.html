@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>play the piano · emily xie</title>
+    <meta name="description" content="A quiet piano that paints. Every key is a note and a watercolour mark on the water.">
+    <meta name="theme-color" content="#d6e5df">
+
+    <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+    <link rel="stylesheet" href="../css/netflix.css?v=8">
+    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=2">
+</head>
+
+<body>
+
+    <!-- the whole page is the instrument: static/piano-art/piano-art.js paints every note here -->
+    <canvas id="paper" role="img" aria-label="a sheet of water. press a letter or number key, or tap anywhere, to play a note and leave a mark. hold shift, or turn on caps lock, for strings."></canvas>
+    <div class="grain" aria-hidden="true"></div>
+
+    <!-- js/topbar.js wraps this in the top bar and adds the Home tab (its wordmark is hidden in piano-art.css) -->
+    <nav class="navbar" aria-label="pages">
+        <a class="nav-link" href="./resume.html">resume</a>
+        <a class="nav-link" href="./ghiblify.html">ghiblify</a>
+        <a class="nav-link active" href="./piano-art.html" aria-current="page">play the piano</a>
+    </nav>
+
+    <h1 class="sr-only">play the piano</h1>
+
+    <p class="hint" id="hint">
+        <span class="hint-keys">press any key</span>
+        <span class="hint-touch">tap anywhere</span>
+    </p>
+
+    <!-- how to play: opened by the "?" (or the ? key); the key map is filled in by the script -->
+    <button type="button" class="help-btn" id="help-btn" aria-label="how to play" aria-expanded="false" aria-controls="help">?</button>
+
+    <section class="help" id="help" aria-label="how to play" hidden>
+        <h2>how to play</h2>
+
+        <div class="help-keys">
+            <p>the keyboard is laid out like a piano. each key shows the note it plays.</p>
+            <div class="keymap" id="keymap" aria-hidden="true"></div>
+        </div>
+
+        <dl>
+            <div class="help-keys"><dt>q to p</dt><dd>white notes, from middle c up</dd></div>
+            <div class="help-keys"><dt>z to m</dt><dd>white notes, an octave lower</dd></div>
+            <div class="help-keys"><dt>numbers, a to l</dt><dd>the sharps, sitting between the notes below them</dd></div>
+            <div class="help-keys"><dt>shift</dt><dd>hold for strings. caps lock keeps them on</dd></div>
+            <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click or drag to play white notes</dd></div>
+            <div class="help-touch"><dt>tap or drag</dt><dd>plays white notes. top half is high, bottom half is low, left to right goes up</dd></div>
+            <div><dt>on the water</dt><dd>white notes are koi, sharps are lily pads, strings are a brush stroke</dd></div>
+        </dl>
+    </section>
+
+    <noscript>
+        <p class="hint">this page needs javascript to play.</p>
+    </noscript>
+
+    <script src="../js/topbar.js?v=1"></script>
+    <script src="../static/piano-art/piano-art.js?v=2"></script>
+</body>
+
+</html>

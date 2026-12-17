@@ -1,0 +1,145 @@
+/*
+ * The pond (index.html). Water, fish and a few lily pads, nothing else.
+ * The water, the koi and the pads are painted on canvases by js/pond.js; this file
+ * only places the layers and sets the small amount of type.
+ */
+
+:root {
+    --water: #d6e5df;
+    --ink: #3c3a39;
+    --mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--water);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ─── layers (only once the script has taken over) ───────────────── */
+
+.pond-on body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#water,
+#pond,
+.grain {
+    position: fixed;
+    display: none;
+    pointer-events: none;
+}
+
+.pond-on #water,
+.pond-on #pond,
+.pond-on .grain { display: block; }
+
+/* the wash is a little larger than the viewport so it can drift
+   (it only drifts when it is a still picture; see .pond-live) */
+#water {
+    inset: -3%;
+    width: 106%;
+    height: 106%;
+    animation: drift 90s ease-in-out infinite alternate;
+}
+
+#pond {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.grain {
+    inset: 0;
+    background-size: 220px 220px;
+}
+
+.pond-live #water { animation: none; }
+
+@keyframes drift {
+    from { transform: translate3d(-1.2%, -0.8%, 0) scale(1); }
+    to   { transform: translate3d(1.2%, 0.8%, 0) scale(1.025); }
+}
+
+/* ─── type ───────────────────────────────────────────────────────── */
+
+.intro {
+    padding: 28px;
+    max-width: 36ch;
+}
+
+.intro h1 {
+    margin: 0;
+    font: inherit;
+    font-weight: 500;
+}
+
+/* with the script, the name is written into the water instead (js/pond.js);
+   the heading stays for screen readers */
+.pond-on .intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ─── the lily pads are the links ────────────────────────────────── */
+
+/* without the script: a plain list of links */
+.pads {
+    display: flex;
+    gap: 2ch;
+    padding: 0 28px;
+}
+
+.pad-link { color: inherit; }
+
+/* with it: invisible hit areas that ride on the pads */
+.pond-on .pads {
+    display: block;
+    padding: 0;
+}
+
+.pond-on .pad-link {
+    position: fixed;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    color: transparent;
+    font-size: 0;
+    text-decoration: none;
+    cursor: pointer;
+    outline: none;
+    will-change: transform;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pond-on .pad-link:focus-visible {
+    outline: 1px dashed rgba(60, 58, 57, 0.55);
+    outline-offset: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #water { animation: none; }
+}

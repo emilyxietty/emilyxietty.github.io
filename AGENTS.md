@@ -10,9 +10,49 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 
 ## Layout
 
-- `index.html` — main landing page (sidebar profile + About/Resume sections).
-- `pages/` — sub-pages linked from sub-page navbars:
-  `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`, `newtab.html`.
+- `index.html` — the home page: a koi pond seen from above. Just water,
+  fish, a few lily pads, and her name written into the water in the
+  middle (the `<h1>` in `.intro` is the source; it is hidden once the
+  script runs). Each lily pad carries a
+  page name and is a link to that sub-page (the `<a class="pad-link">`
+  elements); the koi and the small fish are decoration.
+- `js/pond.js` — everything the pond does: paints the watercolour wash
+  and lays moving water over it (`#water`: a small WebGL shader, `SURFACE`,
+  bends the wash and throws a net of light across it; without WebGL the
+  wash is drawn still; `writeName` paints the name into the wash, so waves
+  bend it too), builds each koi (`buildKoi`: flat washes for body, fins and
+  markings, with the characters drawn over them as pen work), swims them
+  around a slow lap of the pond (`ring`), paints and drifts the lily pads
+  (`buildPad`, `Pad`; `paintLily` is the flower some carry, and a `Pad`
+  with no link is a small pad that only holds a lily), draws ripples, answers the cursor (it drags real waves through the water: `WAVES` is a
+  small wave-equation simulation run in WebGL, stepped by `stir`, which
+  the koi's tails also ripple; a click on a koi strokes it and it says
+  something, `CHAT`; a click on open water drops food, `feed`;
+  koi come over and circle a cursor that rests or moves gently, and bolt
+  from a fast sweep or a click), and plays the wash-out transition on
+  click. `css/pond.css` only places the layers and sets the type.
+- `pages/home.html` — a redirect to `index.html` (the old Netflix-style
+  home lived here). There is no about page any more; it was removed.
+- `js/topbar.js` — inner pages only: wraps `.navbar` in a top bar with the
+  EMILYXIE wordmark and adds a Home tab, both linking back to the pond.
+  Pages set `data-root` on `<html>` so it can build relative paths.
+- `css/netflix.css` — the inner pages' top bar. The rest of the file
+  (profile picker, Netflix-style home) is unused since the pond replaced
+  both.
+- `css/dark.css` — optional Netflix (dark) skin for the inner pages.
+  Currently **not linked** anywhere: the inner pages are pastel, only the
+  picker + home are dark. Add it after `netflix.css` to darken a page.
+- `pages/` — the inner pages. Each one that is on the pond has a lily pad
+  in `index.html`:
+  - `resume.html` (`css/resume.css`, `js/river.js`): the resume as small
+    type beside a river painted down the left of the page, with one koi
+    in it that can be steered.
+  - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
+    on plain water, styled inline, with links to the Web Store and GitHub.
+  - `piano-art.html` (`static/piano-art/`): a piano that paints; every key
+    is a note and a watercolour mark. Its links read "play the piano".
+  - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
+    `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
   file contains a "Light Blue Theme" block that redefines the original
   palette variables to light/cute equivalents; the cascade carries the new
@@ -79,8 +119,13 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   from `index.html` along with its filter/select markup. The matching
   JS handlers in `js/script.js` were also removed; don't re-add one
   without the other.
-- `pages/*.html` sub-pages use a completely different stylesheet stack
-  (`static/css/styles.css` + Bootstrap plugins). The light-blue theme
-  only applies to `index.html`.
+- The pond is deliberately spare: water, fish and lily pads, no navbar,
+  cards, or scenery. Adding a page means adding one `.pad-link` to
+  `index.html`, not more UI.
+- A page's name is set across its lily pad, which drifts slowly and holds
+  still while hovered; without JavaScript the links fall back to a plain
+  list.
+- Inner pages stay pastel and get a `.topbar` (EMILYXIE wordmark + pill
+  navbar) injected by `js/topbar.js`.
 - `ghiblify/imgur/` exists for the extension, not the portfolio. No
   HTML in this repo links to it.
