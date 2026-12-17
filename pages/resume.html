@@ -3,207 +3,159 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Resume · Emily Xie</title>
+    <title>resume · emily xie</title>
+    <meta name="description" content="Emily Xie, software engineer: experience and education.">
+    <meta name="theme-color" content="#eef3ee">
 
     <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
-    <link rel="stylesheet" href="../css/style.css?v=35">
-    <link rel="stylesheet" href="../css/netflix.css?v=8">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+    <link rel="stylesheet" href="../css/resume.css?v=2">
 </head>
 
 <body>
 
-    <div class="doodles" aria-hidden="true">
-        
-        
-        
-        
-        <span class="doodle doodle--cloud" style="top:  3%; left: 48%; width: 145px;"></span>
-        <span class="doodle doodle--cloud" style="top:  1%; left: 62%; width: 130px;"></span>
-        <span class="doodle doodle--cloud" style="top:  6%; left: 70%; width: 180px;"></span>
-        <span class="doodle doodle--cloud" style="top:  2%; left: 86%; width: 115px;"></span>
-        <span class="doodle doodle--cloud" style="top:  9%; left: 54%; width: 120px;"></span>
-        <span class="doodle doodle--cloud" style="top:  5%; left: 82%; width: 150px;"></span>
-        <span class="doodle doodle--star"  style="top:  4%; left: 56%;"></span>
-        <span class="doodle doodle--squiggle" style="top:  9%; left: 62%;"></span>
-        <span class="doodle doodle--star"  style="top: 90%; left: 14%; width: 18px;"></span>
-        <span class="doodle doodle--star"  style="top: 94%; left: 86%;"></span>
-        <span class="doodle doodle--squiggle" style="top: 92%; left: 40%;"></span>
-        <span class="doodle doodle--squiggle" style="top: 96%; left: 68%;"></span>
-    </div>
+    <div class="grain" aria-hidden="true"></div>
 
     <div class="page">
+    <div class="text">
 
-        <!-- ─── SIDEBAR ─────────────────────────────────────────── -->
-        <aside class="card sidebar" data-sidebar>
+    <!-- js/topbar.js adds "home" (back to the pond) in front of these -->
+    <nav class="navbar" aria-label="pages">
+        <a class="nav-link active" href="./resume.html" aria-current="page">Resume</a>
+        <a class="nav-link" href="./ghiblify.html">Ghiblify</a>
+        <a class="nav-link" href="./piano-art.html">Play the piano</a>
+    </nav>
 
-            <div class="sidebar-id">
-                <figure class="avatar">
-                    <img src="../images/avatar.jpeg" alt="Emily Xie">
-                </figure>
-                <div class="sidebar-id-text">
-                    <h1 class="sidebar-name">Emily Xie</h1>
-                    <p class="sidebar-title">Software Engineer · Seattle, WA</p>
-                    <ul class="social-list">
-                        <li><a href="mailto:emily.xietty@gmail.com" class="social-link" aria-label="Email"><ion-icon name="mail-outline"></ion-icon></a></li>
-                        <li><a href="https://www.linkedin.com/in/emilyxietty/" class="social-link" aria-label="LinkedIn"><ion-icon name="logo-linkedin"></ion-icon></a></li>
-                        <li><a href="https://github.com/emilyxietty" class="social-link" aria-label="GitHub"><ion-icon name="logo-github"></ion-icon></a></li>
-                        <li><a href="https://www.tiktok.com/@pianokaisen" class="social-link" aria-label="TikTok"><ion-icon name="logo-tiktok"></ion-icon></a></li>
+    <header class="who">
+        <h1>Emily Xie</h1>
+        <p>Software Engineer</p>
+        <ul class="reach">
+            <li><a href="mailto:emily.xietty@gmail.com">Email</a></li>
+            <li><a href="https://www.linkedin.com/in/emilyxietty/">LinkedIn</a></li>
+            <li><a href="https://github.com/emilyxietty">GitHub</a></li>
+            <li><a href="https://www.tiktok.com/@pianokaisen">TikTok</a></li>
+        </ul>
+    </header>
+
+    <main class="sheet">
+
+        <section>
+            <h2>Experience</h2>
+
+            <article class="entry">
+                <p class="when">June 2025 – Present</p>
+                <div>
+                    <h3>Software Engineer</h3>
+                    <p class="where">TikTok</p>
+                    <p class="note">Seller AI Tools team.</p>
+                    <ul class="words tools">
+                        <li>TypeScript</li>
+                        <li>React</li>
+                        <li>Modern.js</li>
+                        <li>Rsbuild</li>
+                        <li>Go</li>
+                        <li>Nginx</li>
+                        <li>Tailwind</li>
+                        <li>Figma</li>
                     </ul>
                 </div>
-            </div>
+            </article>
 
-            <div class="sidebar-rule"></div>
-
-            <div class="sidebar-section">
-                <h3 class="sidebar-section-title">A few things I love</h3>
-                <div class="sticker-row">
-                    <span class="sticker">🎨 crafts</span>
-                    <span class="sticker sticker--butter">🎵 music</span>
-                    <span class="sticker sticker--lavender">🌸 anime</span>
-                    <span class="sticker sticker--pink">🧋 bubble tea</span>
-                    <span class="sticker sticker--butter">🍵 matcha</span>
-                    <span class="sticker sticker--mint">🐶 dogs</span>
+            <article class="entry">
+                <p class="when">May 2023 – June 2025</p>
+                <div>
+                    <h3>Software Developer</h3>
+                    <p class="where">Bell Canada&nbsp;· Toronto, ON</p>
+                    <p class="note">
+                        Network and Technology Services Business Intelligence (NTS BIG)
+                        Team, and Customer Profile Team for Crave TV.
+                    </p>
+                    <ul class="words tools">
+                        <li>TypeScript</li>
+                        <li>JavaScript</li>
+                        <li>React</li>
+                        <li>Next.js</li>
+                        <li>SQL</li>
+                        <li>Tailwind</li>
+                        <li>AWS</li>
+                        <li>Terraform</li>
+                        <li>Figma</li>
+                    </ul>
                 </div>
-            </div>
+            </article>
 
-            <div class="sidebar-section">
-                <h3 class="sidebar-section-title">Things I work with</h3>
-                <div class="sticker-row">
-                    <span class="sticker"                   data-emoji="🔷"><span class="sticker-icon" style="--icon: url('/images/icons/typescript.svg');"></span>TypeScript</span>
-                    <span class="sticker sticker--butter"   data-emoji="🟨"><span class="sticker-icon" style="--icon: url('/images/icons/javascript.svg');"></span>JavaScript</span>
-                    <span class="sticker sticker--pink"     data-emoji="⚛️"><span class="sticker-icon" style="--icon: url('/images/icons/react.svg');"></span>React</span>
-                    <span class="sticker sticker--mint"     data-emoji="🐍"><span class="sticker-icon" style="--icon: url('/images/icons/python.svg');"></span>Python</span>
-                    <span class="sticker sticker--butter"   data-emoji="☕"><span class="sticker-icon" style="--icon: url('/images/icons/openjdk.svg');"></span>Java</span>
-                    <span class="sticker sticker--butter"   data-emoji="🦅"><span class="sticker-icon" style="--icon: url('/images/icons/swift.svg');"></span>Swift</span>
-                    <span class="sticker"                   data-emoji="🅒"><span class="sticker-icon" style="--icon: url('/images/icons/c.svg');"></span>C</span>
-                    <span class="sticker sticker--pink"     data-emoji="➕"><span class="sticker-icon" style="--icon: url('/images/icons/cplusplus.svg');"></span>C++</span>
-                    <span class="sticker sticker--lavender" data-emoji="🗄️"><span class="sticker-icon" style="--icon: url('/images/icons/postgresql.svg');"></span>SQL</span>
-                    <span class="sticker sticker--mint"     data-emoji="🦫"><span class="sticker-icon" style="--icon: url('/images/icons/go.svg');"></span>Go</span>
-                    <span class="sticker sticker--pink"     data-emoji="☁️"><span class="sticker-icon" style="--icon: url('/images/icons/amazonwebservices.svg');"></span>AWS</span>
+            <article class="entry">
+                <p class="when">May 2022 – Aug 2022</p>
+                <div>
+                    <h3>Business Analyst Intern</h3>
+                    <p class="where">Bell Canada&nbsp;· Toronto, ON</p>
+                    <p class="note">
+                        Network and Technology Services Business Intelligence (NTS BIG) Team.
+                    </p>
                 </div>
-            </div>
-        </aside>
+            </article>
+        </section>
 
+        <section>
+            <h2>Education</h2>
 
-        <!-- ─── CONTENT ─────────────────────────────────────────── -->
-        <div class="content">
-
-            <nav class="navbar">
-                <a class="nav-link" href="./about.html">About</a>
-                <a class="nav-link active" href="./resume.html">Resume</a>
-                <a class="nav-link" href="./ghiblify.html">Ghiblify</a>
-            </nav>
-
-            <section class="article">
-                <div class="article-card">
-
-                    <h2 class="typing typing--title" data-typing='["Resume"]'>
-                        <span class="typing-prompt">$</span><span class="typing-text"></span><span
-                            class="typing-caret"></span>
-                    </h2>
-
-                    <div class="section">
-                        <h3 class="section-title">Experience</h3>
-                        <ol class="timeline">
-                            <li class="timeline-item">
-                                <p class="timeline-role">Software Engineer</p>
-                                <p class="timeline-meta">
-                                    <span class="at">TikTok</span><span>Seattle, WA</span><span>June 2025 –
-                                        Present</span>
-                                </p>
-                                <div class="timeline-stack">
-                                    <span class="sticker" data-emoji="🔷"><span class="sticker-icon" style="--icon: url('/images/icons/typescript.svg');"></span>TypeScript</span>
-                                    <span class="sticker sticker--pink" data-emoji="⚛️"><span class="sticker-icon" style="--icon: url('/images/icons/react.svg');"></span>React</span>
-                                    <span class="sticker" data-emoji="📦"><span class="sticker-icon" style="--icon: url('/images/icons/modernjs.svg');"></span>Modern.js</span>
-                                    <span class="sticker sticker--pink" data-emoji="🅁"><span class="sticker-icon" style="--icon: url('/images/icons/rsbuild.svg');"></span>Rsbuild</span>
-                                    <span class="sticker sticker--mint" data-emoji="🦫"><span class="sticker-icon" style="--icon: url('/images/icons/go.svg');"></span>Go</span>
-                                    <span class="sticker sticker--mint" data-emoji="🌐"><span class="sticker-icon" style="--icon: url('/images/icons/nginx.svg');"></span>Nginx</span>
-                                    <span class="sticker sticker--butter" data-emoji="💨"><span class="sticker-icon" style="--icon: url('/images/icons/tailwindcss.svg');"></span>Tailwind</span>
-                                    <span class="sticker sticker--lavender" data-emoji="🎨"><span class="sticker-icon" style="--icon: url('/images/icons/figma.svg');"></span>Figma</span>
-                                </div>
-                                <p class="timeline-text">Seller AI Tools team.</p>
-                            </li>
-
-                            <li class="timeline-item">
-                                <p class="timeline-role">Software Developer</p>
-                                <p class="timeline-meta">
-                                    <span class="at">Bell Canada</span><span>Toronto, ON</span><span>May 2023 – June
-                                        2025</span>
-                                </p>
-                                <div class="timeline-stack">
-                                    <span class="sticker" data-emoji="🔷"><span class="sticker-icon" style="--icon: url('/images/icons/typescript.svg');"></span>TypeScript</span>
-                                    <span class="sticker sticker--butter" data-emoji="🟨"><span class="sticker-icon" style="--icon: url('/images/icons/javascript.svg');"></span>JavaScript</span>
-                                    <span class="sticker sticker--pink" data-emoji="⚛️"><span class="sticker-icon" style="--icon: url('/images/icons/react.svg');"></span>React</span>
-                                    <span class="sticker" data-emoji="▲"><span class="sticker-icon" style="--icon: url('/images/icons/nextdotjs.svg');"></span>Next.js</span>
-                                    <span class="sticker sticker--lavender" data-emoji="🗄️"><span class="sticker-icon" style="--icon: url('/images/icons/postgresql.svg');"></span>SQL</span>
-                                    <span class="sticker sticker--butter" data-emoji="💨"><span class="sticker-icon" style="--icon: url('/images/icons/tailwindcss.svg');"></span>Tailwind</span>
-                                    <span class="sticker sticker--pink" data-emoji="☁️"><span class="sticker-icon" style="--icon: url('/images/icons/amazonwebservices.svg');"></span>AWS</span>
-                                    <span class="sticker sticker--lavender" data-emoji="🏗️"><span class="sticker-icon" style="--icon: url('/images/icons/terraform.svg');"></span>Terraform</span>
-                                    <span class="sticker sticker--lavender" data-emoji="🎨"><span class="sticker-icon" style="--icon: url('/images/icons/figma.svg');"></span>Figma</span>
-                                </div>
-                                <p class="timeline-text">
-                                    Network and Technology Services Business Intelligence (NTS BIG)
-                                    Team, and Customer Profile Team for Crave TV.
-                                </p>
-                            </li>
-
-                            <li class="timeline-item">
-                                <p class="timeline-role">Business Analyst Intern</p>
-                                <p class="timeline-meta">
-                                    <span class="at">Bell Canada</span><span>Toronto, ON</span><span>May 2022 – Aug
-                                        2022</span>
-                                </p>
-                                <p class="timeline-text">
-                                    Network and Technology Services Business Intelligence (NTS BIG) Team.
-                                </p>
-                            </li>
-                        </ol>
-                    </div>
-
-                    <div class="section">
-                        <h3 class="section-title">Education</h3>
-                        <ol class="timeline">
-                            <li class="timeline-item">
-                                <p class="timeline-role">University of Western Ontario</p>
-                                <p class="timeline-meta"><span>2018 – 2023</span></p>
-                                <p class="timeline-text">BSc. Computer Science · Min. Psychology</p>
-
-                                <p class="timeline-detail-title">Debate</p>
-                                <p class="timeline-detail-text">
-                                    2× Canadian Public Speaking Champion · NA Champs breaking team ·
-                                    Worlds delegate · National Ombudsperson '19–23 · UWO Debate VP '18–20.
-                                </p>
-
-                                <p class="timeline-detail-title">CAISA Fashion Show</p>
-                                <p class="timeline-detail-text">
-                                    Graphics Director '19–22, Creative Director '22–23.
-                                </p>
-
-                                <p class="timeline-detail-title">Western Orientation</p>
-                                <p class="timeline-detail-text">
-                                    Residence Soph '19–20, Off-Campus Soph '21–23, Media Captain.
-                                </p>
-                            </li>
-                        </ol>
-                    </div>
-
+            <article class="entry">
+                <p class="when">2018 – 2023</p>
+                <div>
+                    <h3>University of Western Ontario</h3>
+                    <p class="where">BSc. Computer Science&nbsp;· Min. Psychology</p>
+                    <dl>
+                        <dt>Debate</dt>
+                        <dd>
+                            2× Canadian Public Speaking Champion&nbsp;· NA Champs breaking team&nbsp;·
+                            Worlds delegate&nbsp;· National Ombudsperson '19–&#8288;23&nbsp;· UWO Debate VP '18–&#8288;20.
+                        </dd>
+                    </dl>
                 </div>
-            </section>
-        </div>
+            </article>
+        </section>
+
+        <section>
+            <h2>Things I work with</h2>
+            <ul class="words">
+                <li>TypeScript</li>
+                <li>JavaScript</li>
+                <li>React</li>
+                <li>Python</li>
+                <li>Java</li>
+                <li>Swift</li>
+                <li>C</li>
+                <li>C++</li>
+                <li>SQL</li>
+                <li>Go</li>
+                <li>AWS</li>
+            </ul>
+        </section>
+
+    </main>
+
     </div>
 
-    <script src="../js/profile.js?v=6"></script>
-    <script src="../js/script.js?v=16"></script>
-    <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
-    <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+    <!-- the river down the left of the page, and the fish in it: painted by
+         js/river.js. Arrow keys or w a s d swim the fish; so do these keys. -->
+    <aside class="river" aria-hidden="true">
+        <canvas class="river-wash"></canvas>
+        <div class="river-view"><canvas class="river-life"></canvas></div>
+        <div class="keys">
+            <button type="button" tabindex="-1" data-k="up" data-key="w" data-arrow="^"></button>
+            <button type="button" tabindex="-1" data-k="left" data-key="a" data-arrow="&lt;"></button>
+            <button type="button" tabindex="-1" data-k="right" data-key="d" data-arrow="&gt;"></button>
+            <button type="button" tabindex="-1" data-k="down" data-key="s" data-arrow="v"></button>
+        </div>
+    </aside>
+    </div>
 
+    <script src="../js/topbar.js?v=1"></script>
+    <script src="../js/river.js?v=2"></script>
 </body>
 
 </html>
