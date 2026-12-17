@@ -172,21 +172,42 @@ body {
 
 /* ─── the keyboard along the bottom (built by piano-art.js) ───────── */
 
-:root { --keys: clamp(96px, 16vh, 136px); }
+:root {
+    --key-row: clamp(62px, 10vh, 86px);             /* one layer of keys */
+    --keys: calc(var(--key-row) * 2 + 8px);         /* both, and the gap between them */
+}
 
-/* on a computer: both manuals, seventeen white keys, centred */
+/* on a computer: two layers, like the rows that are typed on. The upper
+   manual (q to p) is on top; the lower (z to m) sits under it, a little to
+   the right, as the rows of a keyboard do. */
 .keys {
     display: flex;
+    flex-direction: column;
+    gap: 8px;
     position: fixed;
     left: 50%;
     bottom: 0;
     z-index: 4;
-    width: min(100%, 940px);
+    width: min(100% - 48px, 600px);
     height: var(--keys);
-    gap: 3px;
-    padding: 0 5px;
     transform: translateX(-50%);
     touch-action: none;
+}
+
+.keys-row {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 3px;
+    min-height: 0;
+}
+
+.keys-row.is-upper { width: 100%; }
+
+/* seven keys the width of the ten above, shifted three quarters of a key */
+.keys-row.is-lower {
+    width: 70%;
+    margin-left: 7.5%;
 }
 
 .key {
@@ -195,10 +216,9 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    gap: 1px;
-    padding-bottom: 8px;
-    font-size: 10px;
-    line-height: 1.25;
+    padding-bottom: 5px;
+    font-size: 9.5px;
+    line-height: 1.2;
     letter-spacing: 0;
     cursor: pointer;
     transition: background-color 0.12s ease, transform 0.08s ease;
@@ -211,46 +231,46 @@ body {
 .key-white {
     flex: 1;
     border: 1px solid rgba(60, 58, 57, 0.3);
-    border-bottom: 0;
-    border-radius: 7px 7px 0 0;
-    background: rgba(253, 250, 244, 0.72);
+    border-radius: 6px 6px 4px 4px;
+    background: rgba(253, 250, 244, 0.74);
 }
+
+.keys-row.is-lower .key-white { border-bottom: 0; border-radius: 6px 6px 0 0; }
 
 .key-white .key-cap { opacity: 0.8; }
 .key-white .key-name { opacity: 0.45; }
 
 .key-white.is-down {
     background: rgba(226, 236, 230, 0.95);
-    transform: translateY(3px);
+    transform: translateY(2px);
 }
 
 .key-black {
     position: absolute;
     top: 0;
-    left: var(--full);
     z-index: 1;
-    width: 3.7%;
-    height: 58%;
-    margin-left: -1.85%;
-    padding-bottom: 6px;
+    width: calc(62% / var(--n));
+    height: 60%;
+    padding-bottom: 3px;
     border-radius: 0 0 5px 5px;
     background: rgba(60, 58, 57, 0.84);
     color: #f4f1ea;
-    font-size: 8.5px;
+    font-size: 8px;
+    transform: translateX(-50%);
 }
 
-.key-black .key-cap { font-size: 10.5px; }
+.key-black .key-cap { font-size: 10px; }
 .key-black .key-name { opacity: 0.7; }
 
 .key-black.is-down {
     background: rgba(96, 110, 104, 0.95);
-    transform: translateY(3px);
+    transform: translateX(-50%) translateY(2px);
 }
 
 /* the word that turns the keys into drums: only where there is no shift key */
 .keys-mode { display: none; }
 
-/* on a phone or tablet: the upper ten notes, full width, and no letters */
+/* on a phone or tablet: the upper ten notes only, full width, and no letters */
 @media (hover: none) and (pointer: coarse) {
     :root { --keys: clamp(112px, 21vh, 156px); }
 
@@ -258,20 +278,25 @@ body {
         left: 0;
         width: 100%;
         height: calc(var(--keys) + env(safe-area-inset-bottom, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding: 0 5px env(safe-area-inset-bottom, 0px);
         transform: none;
     }
 
-    .key-low,
+    .keys-row.is-lower,
+    .key-edge,
     .key-cap { display: none; }
 
-    .key { padding-bottom: 9px; }
-
-    .key-black {
-        left: var(--short);
-        width: 6.4%;
-        margin-left: -3.2%;
+    .key {
+        padding-bottom: 9px;
+        font-size: 10px;
     }
+
+    .key-white {
+        border-bottom: 0;
+        border-radius: 7px 7px 0 0;
+    }
+
+    .key-black { font-size: 8.5px; }
 
     .keys-mode {
         display: block;

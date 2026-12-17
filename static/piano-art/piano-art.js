@@ -1486,9 +1486,11 @@
   /* ─── the keyboard along the bottom ────────────────────────────── */
 
   /* A piano keyboard lies along the bottom of the page. On a computer it is
-     both manuals end to end, the octave below middle C and then the ten notes
-     above it, and each key carries the letter or number that plays it; typing
-     lights the key up, and it can be clicked. On a phone or tablet it is the
+     two layers, like the rows that are typed on: the ten notes from middle C
+     on top (q to p, with the number row for its black keys) and the octave
+     below underneath (z to m, with a to l), set a little to the right as the
+     rows of a keyboard are. Each key carries the letter or number that plays
+     it; typing lights the key up, and it can be clicked. On a phone or tablet it is the
      upper ten notes only, large enough for fingers, which can slide along it;
      there the word "beats" turns the keys into the drum kit, since there is
      no shift to hold. piano-art.css lays out both. */
@@ -1498,12 +1500,12 @@
     var BLACK_KIT = ['shaker', 'bell', 'wood', 'congalow', 'congahigh', 'tamb', 'rim'];
     var SHORT = { snare: 'snr', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom', crash: 'crsh', shaker: 'shk', congalow: 'cga', congahigh: 'cga' };
     var box = doc.createElement('div'), mode = doc.createElement('button');
-    var beats = false, down = {}, all = [], byMidi = {}, whites = [], i, r, row, key, el, n, upper = 0, blacks = 0;
+    var beats = false, down = {}, all = [], byCh = {}, el;
 
-    function make(cls, key, low) {
+    function make(into, cls, key) {
       var cap = doc.createElement('span'), name = doc.createElement('span');
       el = doc.createElement('div');
-      el.className = 'key ' + cls + (low ? ' key-low' : '');
+      el.className = 'key ' + cls;
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', key.name + ' (' + key.ch + ')');
       cap.className = 'key-cap';
@@ -1512,16 +1514,16 @@
       el.appendChild(cap);
       el.appendChild(name);
       el.pianoKey = key;
-      box.appendChild(el);
+      into.appendChild(el);
       all.push(el);
-      byMidi[key.midi] = el;
+      byCh[key.ch] = el;
       return el;
     }
     /* which drum a key is: by the typing layout, or on a touch screen (ten
        keys only) straight along the keyboard */
     function beatFor(e) {
       var d = e.touchDrum;
-      return touch && touch.matches ? { drum: d, label: LABEL[d], size: WEIGHT[d] || 1 } : beatOf(e.pianoKey);
+      return touch && touch.matches && d ? { drum: d, label: LABEL[d], size: WEIGHT[d] || 1 } : beatOf(e.pianoKey);
     }
     function label() {
       all.forEach(function (e) {
@@ -1540,31 +1542,33 @@
     box.className = 'keys';
     box.setAttribute('aria-label', 'piano keys');
 
-    /* the white keys: the lower manual (z to m), then the upper (q to p) */
-    [3, 1].forEach(function (r) {
-      row = LAYOUT[r][0];
-      for (i = 0; i < row.length; i++) {
-        key = byCode['Key' + row.charAt(i).toUpperCase()];
-        el = make('key-white', key, r === 3);
-        if (r === 1) el.touchDrum = WHITE_KIT[upper++ % WHITE_KIT.length];
-        whites.push(key.midi);
+    /* one layer: a row of white keys, and the row of black keys that goes with
+       it, each on the join just below the white note a semitone above it. A
+       black key at either end has only one white neighbour showing. */
+    function layer(cls, whiteRow, blackRow, kit, blackKit) {
+      var line = doc.createElement('div'), letters = LAYOUT[whiteRow][0], sharps = LAYOUT[blackRow][0];
+      var midis = [], i, key, at, w = 0, b = 0;
+      line.className = 'keys-row ' + cls;
+      line.style.setProperty('--n', letters.length);
+      for (i = 0; i < letters.length; i++) {
+        key = byCode['Key' + letters.charAt(i).toUpperCase()];
+        el = make(line, 'key-white', key);
+        if (kit) el.touchDrum = kit[w++ % kit.length];
+        midis.push(key.midi);
       }
-    });
-    n = whites.length;
-    /* the black keys sit on the joins: each one just below the white note a semitone above it */
-    [2, 0].forEach(function (r) {
-      row = LAYOUT[r][0];
-      for (i = 0; i < row.length; i++) {
-        key = byCode[(r === 0 ? 'Digit' : 'Key') + row.charAt(i).toUpperCase()];
-        var at = key && key.midi != null ? whites.indexOf(key.midi + 1) : -1;
-        /* off the end; or a note both manuals can play, which is labelled by the manual it lies in */
-        if (at < 1 || byMidi[key.midi] || (r === 2) !== (at < 7)) continue;
-        el = make('key-black', key, at < 7);
-        el.style.setProperty('--full', at / n * 100 + '%');
-        el.style.setProperty('--short', (at - 7) / (n - 7) * 100 + '%');
-        if (at > 7) el.touchDrum = BLACK_KIT[blacks++ % BLACK_KIT.length];
+      for (i = 0; i < sharps.length; i++) {
+        key = byCode[(blackRow === 0 ? 'Digit' : 'Key') + sharps.charAt(i).toUpperCase()];
+        if (!key || key.midi == null) continue;                      // a rest: no black key there
+        at = midis.indexOf(key.midi + 1);
+        if (at < 0) at = key.midi > midis[midis.length - 1] ? letters.length : 0;   // beyond either end: it sits at that edge
+        el = make(line, 'key-black' + (at === 0 || at === letters.length ? ' key-edge' : ''), key);
+        el.style.left = at / letters.length * 100 + '%';
+        if (blackKit && at > 0 && at < letters.length) el.touchDrum = blackKit[b++ % blackKit.length];
       }
-    });
+      box.appendChild(line);
+    }
+    layer('is-upper', 1, 0, WHITE_KIT, BLACK_KIT);
+    layer('is-lower', 3, 2, null, null);
     label();
 
     mode.type = 'button';
@@ -1608,7 +1612,7 @@
 
     /* typing lights the key it plays, and holding shift shows the drums */
     function typed(e, on) {
-      var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = key && key.midi != null ? byMidi[key.midi] : null;
+      var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = key ? byCh[key.ch] : null;
       if (!(touch && touch.matches)) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
       if (el && !e.metaKey && !e.ctrlKey && !e.altKey) el.classList.toggle('is-down', on);
     }
