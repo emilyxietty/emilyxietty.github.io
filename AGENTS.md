@@ -33,7 +33,7 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   click. `css/pond.css` only places the layers and sets the type.
 - `pages/home.html` — a redirect to `index.html` (the old Netflix-style
   home lived here). There is no about page any more; it was removed.
-- `js/topbar.js` — inner pages only: wraps `.navbar` in a top bar with the
+- `js/topbar.js` — now only used by the unlinked `pages/play.html`: wraps `.navbar` in a top bar with the
   EMILYXIE wordmark and adds a Home tab, both linking back to the pond.
   Pages set `data-root` on `<html>` so it can build relative paths.
 - `css/netflix.css` — the inner pages' top bar. The rest of the file
@@ -42,6 +42,12 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 - `css/dark.css` — optional Netflix (dark) skin for the inner pages.
   Currently **not linked** anywhere: the inner pages are pastel, only the
   picker + home are dark. Add it after `netflix.css` to darken a page.
+- `css/header.css` — the one top header shared by the inner pages (name on
+  the left back to the pond, the pages on the right). Each inner page has
+  the same `<header class="site-head">` markup; change it in all of them.
+- `ghiblify/picks.html` — the Ghiblify demo as the site shows it: it loads
+  `ghiblify/demo/` untouched and narrows its backgrounds to the list in
+  `PICKS`. `pages/ghiblify.html` frames this file, not `demo/index.html`.
 - `pages/` — the inner pages. Each one that is on the pond has a lily pad
   in `index.html`:
   - `resume.html` (`css/resume.css`, `js/river.js`): the resume as small
@@ -50,7 +56,7 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
     on plain water, styled inline, with links to the Web Store and GitHub.
   - `piano-art.html` (`static/piano-art/`): a piano that paints; every key
-    is a note and a watercolour mark. Its links read "play the piano".
+    is a note and a watercolour mark. Its links read "make music".
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
