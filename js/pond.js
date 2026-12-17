@@ -1828,33 +1828,56 @@
     }
   }
 
-  // Food: a click on open water drops a few pellets, which drift, and sink
-  // after a while if no one comes.
+  // Food: a click on open water drops a handful of pellets, which drift, and
+  // sink after a while if no one comes. A pellet is only a soft dot of warm
+  // pigment let fall onto the wet page: strongest in the middle and fading
+  // out to nothing, with no outline at all.
   var food = [];
+  var DAB = [[206, 152, 94], [190, 132, 82], [214, 166, 106], [178, 126, 86]];
+  var dabs = {};
+  function dab(n) {
+    var key = n + '@' + DPR, sp = dabs[key];
+    if (sp) return sp;
+    var half = 11, c = doc.createElement('canvas'), col = DAB[n], g;
+    function tint(a) { return 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + a + ')'; }
+    c.width = c.height = Math.ceil(half * 2 * DPR);
+    var x = c.getContext('2d');
+    x.scale(DPR, DPR);
+    x.translate(half, half);
+    g = x.createRadialGradient(0, 0, 0, 0, 0, 10);
+    g.addColorStop(0, tint(0.62));
+    g.addColorStop(0.4, tint(0.4));
+    g.addColorStop(0.75, tint(0.12));
+    g.addColorStop(1, tint(0));
+    x.fillStyle = g;
+    x.beginPath(); x.arc(0, 0, 10, 0, TAU); x.fill();
+    return (dabs[key] = { c: c, half: half });
+  }
   function feed(x, y) {
-    var n = 3 + Math.floor(Math.random() * 2), i, a, d;
+    var n = 5 + Math.floor(Math.random() * 3), i, a, d;
     for (i = 0; i < n; i++) {
-      a = Math.random() * TAU; d = 4 + Math.random() * 16;
+      a = Math.random() * TAU; d = 4 + Math.random() * 26;
       if (food.length >= 30) food.shift();
-      food.push({ x: clamp(x + Math.cos(a) * d, 6, W - 6), y: clamp(y + Math.sin(a) * d, 6, H - 6), t: clock, seed: Math.random() });
+      food.push({
+        x: clamp(x + Math.cos(a) * d, 6, W - 6), y: clamp(y + Math.sin(a) * d, 6, H - 6), t: clock, seed: Math.random(),
+        kind: Math.floor(Math.random() * DAB.length), size: 0.55 + Math.random() * 0.65
+      });
     }
     ripple(x, y, 34, 1.8, 0.4);
   }
   function drawFood(dt) {
-    var i, o, age, a;
+    var i, o, age, a, sp, k;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     for (i = food.length - 1; i >= 0; i--) {
       o = food[i]; age = clock - o.t;
       if (age > 16) { food.splice(i, 1); continue; }
       a = fbm(clock * 0.05 + o.seed * 40, o.seed * 9) * TAU * 2;
       o.x += Math.cos(a) * 3 * dt; o.y += Math.sin(a) * 3 * dt;
-      ctx.globalAlpha = smooth(0, 0.25, age) * (1 - smooth(13, 16, age));
-      ctx.fillStyle = 'rgba(96, 110, 104, 0.22)';      // its small shadow
-      ctx.beginPath(); ctx.arc(o.x - 1.5, o.y + 2.5, 2.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#a8713f';
-      ctx.beginPath(); ctx.arc(o.x, o.y, 2, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255, 240, 214, 0.7)';
-      ctx.beginPath(); ctx.arc(o.x + 0.6, o.y - 0.7, 0.7, 0, TAU); ctx.fill();
+      sp = dab(o.kind);
+      k = o.size * (0.85 + 0.3 * smooth(0, 7, age)) * DPR;      // it soaks outward a little as it sits
+      ctx.globalAlpha = smooth(0, 0.3, age) * (1 - smooth(12, 16, age));
+      ctx.setTransform(k, 0, 0, k, o.x * DPR, o.y * DPR);
+      ctx.drawImage(sp.c, -sp.half, -sp.half, sp.half * 2, sp.half * 2);
     }
   }
 
