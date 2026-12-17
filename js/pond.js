@@ -823,6 +823,7 @@
     this.zeal = 1;                                  // and what that does to its speed
     this.shy = 0;                                   // seconds it stays wary after a fright
     this.fx = this.fy = 0;                          // where the fright came from
+    this.rush = 0;                                  // racing for food: 1
     this.pet = 0;                                   // just stroked: 1, fading
     this.pets = 0; this.petAt = -99;                // how many times lately, and when last
     this.wear(o.shape);
@@ -920,19 +921,22 @@
         turnMax *= 1 + 0.25 * d;
       }
 
-      // A pellet on the water: straight for it, slowing to turn if it has
-      // overshot, and once it is close enough the koi sucks it in.
+      // A pellet on the water: straight for it and fast, the way koi rush to
+      // be fed, easing off as it arrives and slowing to turn if it has
+      // overshot; once it is close enough the koi sucks it in.
+      this.rush = 0;
       if (bite) {
         k = Math.abs(angDiff(Math.atan2(bite.y - this.y, bite.x - this.x), a));
         vx = vx * 0.1 + (bite.x - this.x) / bd * 2.2;
         vy = vy * 0.1 + (bite.y - this.y) / bd * 2.2;
-        this.zeal = bd > L * 0.5 ? 1.35 : k > 0.7 ? 0.4 : 0.85;
-        turnMax *= 1.8;
-        if (bd < L * 0.16) {
-          bite.x += (this.x - bite.x) / bd * 70 * dt;
-          bite.y += (this.y - bite.y) / bd * 70 * dt;
+        this.zeal = bd > L * 0.5 ? 2.7 : k > 0.7 ? 0.55 : bd > L * 0.2 ? 1.7 : 1.1;
+        this.rush = bd > L * 0.2 ? 1 : 0;
+        turnMax *= 2.2;
+        if (bd < L * 0.2) {
+          bite.x += (this.x - bite.x) / bd * 120 * dt;
+          bite.y += (this.y - bite.y) / bd * 120 * dt;
         }
-        if (bd < Math.max(9, L * 0.03)) this.eat(bite);
+        if (bd < Math.max(11, L * 0.035)) this.eat(bite);
       }
 
       // never out of the pond: judged from a point a little ahead of its nose
@@ -1072,7 +1076,9 @@
     }
     var want = this.cruise * (this.koi ? 0.62 + 0.76 * this.gait : 1 + 0.18 * Math.sin(t * 0.21 + this.seed * 9)) *
                (1 + 1.6 * this.dart) * (0.45 + 0.55 * this.way) * this.pace * this.zeal * (1 - 0.5 * this.pet) * (calm ? 0.55 : 1);
-    this.v += (want - this.v) * Math.min(1, dt * 2.2);
+    // (a koi after food beats hard and gets up to speed quickly)
+    if (this.rush) this.gait = Math.max(this.gait, 0.9);
+    this.v += (want - this.v) * Math.min(1, dt * (this.rush ? 4.5 : 2.2));
     this.x += Math.cos(this.a) * this.v * dt;
     this.y += Math.sin(this.a) * this.v * dt;
     if (this.koi) {                                   // a koi's head never leaves the page
