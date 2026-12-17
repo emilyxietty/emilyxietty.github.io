@@ -1500,12 +1500,41 @@
 
     function isTouch() { return !!(touch && touch.matches); }
 
+    /* The keys are painted, not drawn: each is a wash with an edge that
+       wanders and pigment that took unevenly to the paper. Three filters
+       (piano-art.css puts one on each key's wash) bend the outline and thin
+       the colour in specks, each a little differently so no two neighbours
+       match. */
+    (function () {
+      var NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
+      svg.setAttribute('width', '0');
+      svg.setAttribute('height', '0');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.position = 'absolute';
+      /* [seed of the edge, seed of the specks, how coarse the specks are, how much they thin the colour] */
+      svg.innerHTML = [[3, 8, 0.55, 1.1], [11, 19, 0.55, 1.1], [27, 5, 0.55, 1.1], [41, 13, 0.16, 0.5], [7, 31, 0.16, 0.5]].map(function (f, i) {
+        return '<filter id="key-wash-' + i + '" x="-12%" y="-8%" width="124%" height="116%" color-interpolation-filters="sRGB">' +
+          '<feTurbulence type="fractalNoise" baseFrequency="0.028 0.05" numOctaves="2" seed="' + f[0] + '" result="warp"/>' +
+          '<feDisplacementMap in="SourceGraphic" in2="warp" scale="6" xChannelSelector="R" yChannelSelector="G" result="shape"/>' +
+          '<feTurbulence type="fractalNoise" baseFrequency="' + f[2] + '" numOctaves="2" seed="' + f[1] + '" result="grain"/>' +
+          '<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ' + (-f[3]) + ' ' + (1 + f[3] * 0.42).toFixed(2) + '" result="specks"/>' +
+          '<feComposite in="shape" in2="specks" operator="in"/>' +
+          '</filter>';
+      }).join('');
+      doc.body.appendChild(svg);
+    })();
+
     allKeys.forEach(function (def) {
       var el = doc.createElement('div'), cap = doc.createElement('span'), name = doc.createElement('span');
       /* the last sharp has no white key after it: it hangs off the end (and is left off a phone) */
       el.className = 'key ' + (def.white ? 'key-white' : 'key-black') + (def.col > whiteKeys.length - 1 ? ' key-edge' : '');
       el.setAttribute('role', 'button');
       if (!def.white) el.style.left = (def.col + 0.5) / whiteKeys.length * 100 + '%';   // on the join after its white key
+      /* its note's own colour, which pools at the foot of the key and floods it when it is played */
+      el.style.setProperty('--pig', PIGMENTS[def.semi % 12].join(', '));
+      /* the white keys speckle finely; the dark ones only cloud, as a heavy wash does */
+      el.style.setProperty('--wash', 'url(#key-wash-' + (def.white ? all.length % 3 : 3 + all.length % 2) + ')');
+      el.style.setProperty('--lean', (rnd(-0.5, 0.5)).toFixed(2) + 'deg');
       cap.className = 'key-cap';
       cap.textContent = def.ch;                      // the computer key that plays it
       name.className = 'key-name';
