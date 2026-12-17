@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
-    <link rel="stylesheet" href="./css/pond.css?v=6">
+    <link rel="stylesheet" href="./css/pond.css?v=7">
 
     <!-- The pond takes over the whole page, so the plain name and links below
          are hidden before they are ever shown, and the pond fades in once it
@@ -40,12 +40,17 @@
         <h1>emily xie</h1>
     </header>
 
-    <!-- where else to find her -->
+    <!-- where else to find her. On a phone the pond shows only the word
+         "socials", which opens the list (js/pond.js); wider screens show the
+         list itself. -->
     <footer class="socials" aria-label="elsewhere">
-        <a href="mailto:emily.xietty@gmail.com">email</a>
-        <a href="https://www.linkedin.com/in/emilyxietty/" target="_blank" rel="noopener">linkedin</a>
-        <a href="https://github.com/emilyxietty" target="_blank" rel="noopener">github</a>
-        <a href="https://www.tiktok.com/@pianokaisen" target="_blank" rel="noopener">tiktok</a>
+        <button type="button" class="socials-toggle" aria-expanded="false" aria-controls="social-links">socials</button>
+        <div class="social-links" id="social-links">
+            <a href="mailto:emily.xietty@gmail.com">email</a>
+            <a href="https://www.linkedin.com/in/emilyxietty/" target="_blank" rel="noopener">linkedin</a>
+            <a href="https://github.com/emilyxietty" target="_blank" rel="noopener">github</a>
+            <a href="https://www.tiktok.com/@pianokaisen" target="_blank" rel="noopener">tiktok</a>
+        </div>
     </footer>
 
     <!-- one lily pad per page; the script lets each link ride on its pad -->
@@ -55,7 +60,7 @@
         <a class="pad-link" href="./pages/piano-art.html">make music</a>
     </nav>
 
-    <script src="./js/pond.js?v=18"></script>
+    <script src="./js/pond.js?v=19"></script>
 </body>
 
 </html>

@@ -2029,6 +2029,20 @@
 
   doc.documentElement.addEventListener('pointerleave', function () { ptr.on = false; });
 
+  // On a phone the links to elsewhere sit behind one word, "socials": a tap
+  // opens the list, and a tap anywhere else puts it away again.
+  (function () {
+    var box = doc.querySelector('.socials'), word = doc.querySelector('.socials-toggle');
+    if (!box || !word) return;
+    function set(open) {
+      box.classList.toggle('is-open', open);
+      word.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    word.addEventListener('click', function () { set(!box.classList.contains('is-open')); });
+    window.addEventListener('pointerdown', function (e) { if (!box.contains(e.target)) set(false); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+  })();
+
   function leave(href, x, y) {
     if (leaving) return;
     if (calm) { window.location.href = href; return; }

@@ -114,14 +114,30 @@ body {
 
 /* ─── where else to find her: a quiet row along the bottom ───────── */
 
-.socials {
+.socials { padding: 0 28px 28px; }
+
+.social-links {
     display: flex;
     flex-wrap: wrap;
     gap: 0 2.5ch;
-    padding: 0 28px 28px;
 }
 
-.socials a {
+/* the word that opens the list on a phone; not needed without the pond */
+.socials-toggle {
+    display: none;
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.socials a,
+.socials-toggle {
     color: inherit;
     text-decoration: none;
     opacity: 0.55;
@@ -129,9 +145,13 @@ body {
 }
 
 .socials a:hover,
-.socials a:focus-visible { opacity: 1; }
+.socials a:focus-visible,
+.socials-toggle:hover,
+.socials-toggle:focus-visible,
+.socials.is-open .socials-toggle { opacity: 1; }
 
-.socials a:focus-visible {
+.socials a:focus-visible,
+.socials-toggle:focus-visible {
     outline: 1px dashed rgba(60, 58, 57, 0.55);
     outline-offset: 6px;
 }
@@ -142,16 +162,36 @@ body {
     right: 0;
     bottom: clamp(16px, 3.5vh, 28px);
     z-index: 3;                                   /* above a pad that drifts down here */
-    justify-content: center;
+    display: flex;
+    flex-direction: column-reverse;               /* the list opens upward from the word */
+    align-items: center;
     padding: 0;
     pointer-events: none;                         /* only the links take clicks */
     transition: opacity 0.9s ease;
 }
 
-.pond-on .socials a { pointer-events: auto; }
+.pond-on .socials a,
+.pond-on .socials-toggle { pointer-events: auto; }
 
 .pond-wait .socials,
 .is-leaving .socials { opacity: 0; }
+
+/* phones: only the word, until it is tapped */
+@media (max-width: 640px) {
+    .pond-on .socials-toggle { display: block; }
+
+    .pond-on .social-links {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding-bottom: 4px;
+    }
+
+    .pond-on .socials.is-open .social-links { display: flex; }
+
+    .pond-on .social-links a { padding: 3px 10px; }
+}
 
 /* ─── the lily pads are the links ────────────────────────────────── */
 
