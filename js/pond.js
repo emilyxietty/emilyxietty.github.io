@@ -22,7 +22,11 @@
   var water = doc.getElementById('water');
   var canvas = doc.getElementById('pond');
   var grain = doc.querySelector('.grain');
-  if (!water || !canvas || !canvas.getContext) return;
+  if (!water || !canvas || !canvas.getContext) {
+    // no pond to be had: leave the page as its plain name and links
+    doc.documentElement.classList.remove('pond-on', 'pond-wait');
+    return;
+  }
 
   var ctx = canvas.getContext('2d');
   var links = Array.prototype.slice.call(doc.querySelectorAll('.pad-link'));
@@ -1628,7 +1632,7 @@
 
   var koi = [], minnows = [], pads = [], ripples = [];
   var ptr = { x: -999, y: -999, sx: -999, sy: -999, on: false, t: -99, run: 0, v: 0, at: 0 };
-  var hand = false, drops = [], DROPS = 10, wet = new Float32Array(DROPS * 4), drag = new Float32Array(4), tide = 0;
+  var shown = false, typeReady = !(doc.fonts && doc.fonts.load), hand = false, drops = [], DROPS = 10, wet = new Float32Array(DROPS * 4), drag = new Float32Array(4), tide = 0;
   var leaving = null, clock = 0, last = 0;
 
   // The lap the koi swim: an ellipse set in from the edges. Seen from above
@@ -1970,6 +1974,9 @@
     if (ripples.length) drawRipples();
     if (says.length) drawSays();
     if (leaving) drawVeil();
+    // the pond is shown once it is painted and its typeface has arrived, so
+    // the name and the pads are never seen in a stand-in face first
+    if (!shown && typeReady) { shown = true; doc.documentElement.classList.remove('pond-wait'); }
 
     // a hand over a koi, since it can be stroked
     i = ptr.on && ptr.open && !leaving && !!overKoi(ptr.x, ptr.y);
@@ -2061,6 +2068,9 @@
 
   /* ─── begin ────────────────────────────────────────────────────── */
 
+  // (index.html has already hidden the plain page; say the pond has begun,
+  // so it is not brought back, and show the pond once a frame is painted)
+  doc.documentElement.setAttribute('data-pond', '');
   doc.documentElement.classList.add('pond-on');
   paintGrain();
   resize();
@@ -2080,7 +2090,9 @@
       });
       everyPad.forEach(function (p) { p.wear(); });
       dress();                                       // and write the name again in its own face
-    }, function () {});
+      typeReady = true;
+    }, function () { typeReady = true; });
+    window.setTimeout(function () { typeReady = true; }, 2000);   // but do not wait for it for ever
   }
 
   window.requestAnimationFrame(frame);
