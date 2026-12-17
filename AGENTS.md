@@ -55,7 +55,7 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     in it that can be steered.
   - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
     on plain water, styled inline, with links to the Web Store and GitHub.
-  - `piano-art.html` (`static/piano-art/`): a piano that paints; every key
+  - `music.html` (`static/piano-art/`): a piano that paints; every key
     is a note and a watercolour mark. Its links read "make music".
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
