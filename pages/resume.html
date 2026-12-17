@@ -12,23 +12,28 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
-    <link rel="stylesheet" href="../css/resume.css?v=2">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
+    <link rel="stylesheet" href="../css/header.css?v=1">
+    <link rel="stylesheet" href="../css/resume.css?v=4">
 </head>
 
 <body>
 
     <div class="grain" aria-hidden="true"></div>
 
+    <!-- the same on every inner page: css/header.css -->
+    <header class="site-head">
+        <a class="site-name" href="../index.html">emily xie</a>
+        <nav class="site-nav" aria-label="pages">
+            <a href="./resume.html" aria-current="page">resume</a>
+            <a href="./ghiblify.html">ghiblify</a>
+            <a href="./piano-art.html">make music</a>
+        </nav>
+    </header>
+
     <div class="page">
     <div class="text">
 
-    <!-- js/topbar.js adds "home" (back to the pond) in front of these -->
-    <nav class="navbar" aria-label="pages">
-        <a class="nav-link active" href="./resume.html" aria-current="page">Resume</a>
-        <a class="nav-link" href="./ghiblify.html">Ghiblify</a>
-        <a class="nav-link" href="./piano-art.html">Play the piano</a>
-    </nav>
 
     <header class="who">
         <h1>Emily Xie</h1>
@@ -101,6 +106,56 @@
         </section>
 
         <section>
+            <h2>Projects</h2>
+
+            <article class="entry">
+                <p class="when">Chrome extension</p>
+                <div>
+                    <h3><a href="./ghiblify.html">Ghiblify</a></h3>
+                    <p class="where">New tab page for Chrome&nbsp;· <a href="https://chromewebstore.google.com/detail/Ghiblify/kdaipjfpbngmcginhhahacjkkkpbaefh">Chrome Web Store</a></p>
+                    <p class="note">
+                        A calm, customisable dashboard of widgets over a rotating background
+                        of Studio Ghibli film stills. Free, no account, works offline.
+                    </p>
+                    <ul class="words tools">
+                        <li>React</li>
+                        <li>TypeScript</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">iOS app</p>
+                <div>
+                    <h3><a href="./tempoapp.html">Tempo</a></h3>
+                    <p class="where">Debate timer&nbsp;· <a href="https://apps.apple.com/tt/app/debatetempo/id1626097043">App Store</a></p>
+                    <p class="note">
+                        A timer for British Parliamentary, Canadian Parliamentary and World
+                        Schools debates, with colours, rings and vibration for protected and
+                        grace time.
+                    </p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Web toy</p>
+                <div>
+                    <h3><a href="./piano-art.html">Make music</a></h3>
+                    <p class="where">This site</p>
+                    <p class="note">
+                        A piano that paints: every key is a note and a watercolour mark on
+                        the water.
+                    </p>
+                    <ul class="words tools">
+                        <li>JavaScript</li>
+                        <li>Canvas</li>
+                        <li>Web Audio</li>
+                    </ul>
+                </div>
+            </article>
+        </section>
+
+        <section>
             <h2>Education</h2>
 
             <article class="entry">
@@ -154,7 +209,6 @@
     </aside>
     </div>
 
-    <script src="../js/topbar.js?v=1"></script>
     <script src="../js/river.js?v=3"></script>
 </body>
 
