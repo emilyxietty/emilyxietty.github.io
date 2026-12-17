@@ -1,299 +1,240 @@
 <!DOCTYPE html>
-<html lang="en" data-root="..">
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ghiblify · Emily Xie</title>
+  <title>ghiblify · emily xie</title>
+  <meta name="description" content="Ghiblify, a new tab page for Chrome. The real extension, running in the page.">
+  <meta name="theme-color" content="#d6e5df">
 
   <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
-  <link rel="stylesheet" href="../css/style.css?v=36">
-  <link rel="stylesheet" href="../css/netflix.css?v=8">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+
+  <!--
+    One thing on the page: the extension (ghiblify/demo/) running in a small
+    window that sits in the middle of the water. A name that leads back to
+    the pond, small links to the other pages, one line of caption, a link
+    to the Web Store and one to GitHub. Nothing else.
+    Colours and type follow css/pond.css.
+  -->
+  <style>
+    :root {
+      --water: #d6e5df;
+      --ink: #3c3a39;
+      --mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      --gutter: 28px;
+    }
+
+    *,
+    *::before,
+    *::after { box-sizing: border-box; }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 72px var(--gutter);
+      background: var(--water);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+      letter-spacing: 0.02em;
+      text-transform: lowercase;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a:focus-visible {
+      outline: 1px dashed rgba(60, 58, 57, 0.55);
+      outline-offset: 6px;
+    }
+
+    /* the way back to the pond */
+    .home {
+      position: absolute;
+      top: var(--gutter);
+      left: var(--gutter);
+      font-weight: 500;
+    }
+
+    /* and the other pages */
+    .pages {
+      position: absolute;
+      top: var(--gutter);
+      right: var(--gutter);
+      display: flex;
+      gap: 2.5ch;
+    }
+
+    .pages a { opacity: 0.7; }
+    .pages a:hover,
+    .pages a:focus-visible { opacity: 1; }
+
+    /* ─── the window ──────────────────────────────────────────── */
+    .tab {
+      /* as wide as the page allows, never taller than the window can hold */
+      width: min(100%, 960px, calc((100vh - 260px) * 1.6));
+      width: min(100%, 960px, calc((100dvh - 260px) * 1.6));
+      margin: 0;
+    }
+
+    .tab-window {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      border-radius: 18px;
+      background: rgba(60, 58, 57, 0.06);
+      /* a soft pool of deeper water around the edge, no hard outline */
+      box-shadow: 0 0 34px 4px rgba(96, 140, 130, 0.26);
+    }
+
+    .tab-frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      transform-origin: 0 0;
+    }
+
+    .has-js .tab-frame { opacity: 0; transition: opacity .8s ease; }
+    .has-js .is-ready .tab-frame { opacity: 1; }
+
+    .tab-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 2ch;
+      margin-top: 18px;
+      padding: 0 4px;
+    }
+
+    .tab-links {
+      display: flex;
+      gap: 2.5ch;
+    }
+
+    .tab-caption a {
+      white-space: nowrap;
+      border-bottom: 1px solid rgba(60, 58, 57, 0.4);
+    }
+
+    .tab-caption a:hover { border-bottom-color: var(--ink); }
+
+    /* phones: an upright window, so the extension is not a thin strip */
+    @media (max-width: 640px) {
+      :root { --gutter: 20px; }
+
+      .tab {
+        width: min(100%, calc((100vh - 200px) * 0.75));
+        width: min(100%, calc((100dvh - 200px) * 0.75));
+      }
+
+      .tab-window {
+        aspect-ratio: 3 / 4;
+        border-radius: 14px;
+      }
+
+      .tab-caption {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .has-js .tab-frame { transition: none; }
+    }
+  </style>
+
+  <script>document.documentElement.classList.add('has-js');</script>
 </head>
 
 <body>
 
-  <div class="doodles" aria-hidden="true">
-    
-        
-        
-        
-        <span class="doodle doodle--cloud" style="top:  3%; left: 48%; width: 145px;"></span>
-        <span class="doodle doodle--cloud" style="top:  1%; left: 62%; width: 130px;"></span>
-        <span class="doodle doodle--cloud" style="top:  6%; left: 70%; width: 180px;"></span>
-        <span class="doodle doodle--cloud" style="top:  2%; left: 86%; width: 115px;"></span>
-        <span class="doodle doodle--cloud" style="top:  9%; left: 54%; width: 120px;"></span>
-        <span class="doodle doodle--cloud" style="top:  5%; left: 82%; width: 150px;"></span>
-        <span class="doodle doodle--star"  style="top:  4%; left: 56%;"></span>
-        <span class="doodle doodle--squiggle" style="top:  9%; left: 62%;"></span>
-        <span class="doodle doodle--star"  style="top: 90%; left: 14%; width: 18px;"></span>
-        <span class="doodle doodle--star"  style="top: 94%; left: 86%;"></span>
-        <span class="doodle doodle--squiggle" style="top: 92%; left: 40%;"></span>
-        <span class="doodle doodle--squiggle" style="top: 96%; left: 68%;"></span>
+  <a class="home" href="../index.html">emily xie</a>
+
+  <nav class="pages" aria-label="pages">
+    <a href="./resume.html">resume</a>
+    <a href="./piano-art.html">play the piano</a>
+  </nav>
+
+  <figure class="tab">
+    <div class="tab-window" data-window>
+      <iframe class="tab-frame"
+              data-frame
+              src="../ghiblify/demo/index.html"
+              title="Ghiblify, running live"
+              allow="clipboard-write"
+              referrerpolicy="no-referrer-when-downgrade"></iframe>
     </div>
 
-  <div class="page">
+    <figcaption class="tab-caption">
+      <span>ghiblify, a new tab page for chrome</span>
+      <span class="tab-links">
+        <a href="https://chromewebstore.google.com/detail/Ghiblify/kdaipjfpbngmcginhhahacjkkkpbaefh"
+           target="_blank" rel="noopener">add to chrome</a>
+        <a href="https://github.com/emilyxietty"
+           target="_blank" rel="noopener">github</a>
+      </span>
+    </figcaption>
+  </figure>
 
-    <!-- ─── SIDEBAR ─────────────────────────────────────────── -->
-    <aside class="card sidebar" data-sidebar>
-
-            <div class="sidebar-id">
-                <figure class="avatar">
-                    <img src="../images/avatar.jpeg" alt="Emily Xie">
-                </figure>
-                <div class="sidebar-id-text">
-                    <h1 class="sidebar-name">Emily Xie</h1>
-                    <p class="sidebar-title">Software Engineer · Seattle, WA</p>
-                    <ul class="social-list">
-                        <li><a href="mailto:emily.xietty@gmail.com" class="social-link" aria-label="Email"><ion-icon name="mail-outline"></ion-icon></a></li>
-                        <li><a href="https://www.linkedin.com/in/emilyxietty/" class="social-link" aria-label="LinkedIn"><ion-icon name="logo-linkedin"></ion-icon></a></li>
-                        <li><a href="https://github.com/emilyxietty" class="social-link" aria-label="GitHub"><ion-icon name="logo-github"></ion-icon></a></li>
-                        <li><a href="https://www.tiktok.com/@pianokaisen" class="social-link" aria-label="TikTok"><ion-icon name="logo-tiktok"></ion-icon></a></li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="sidebar-rule"></div>
-
-            <div class="sidebar-section">
-                <h3 class="sidebar-section-title">A few things I love</h3>
-                <div class="sticker-row">
-                    <span class="sticker">🎨 crafts</span>
-                    <span class="sticker sticker--butter">🎵 music</span>
-                    <span class="sticker sticker--lavender">🌸 anime</span>
-                    <span class="sticker sticker--pink">🧋 bubble tea</span>
-                    <span class="sticker sticker--butter">🍵 matcha</span>
-                    <span class="sticker sticker--mint">🐶 dogs</span>
-                </div>
-            </div>
-
-            <div class="sidebar-section">
-                <h3 class="sidebar-section-title">Things I work with</h3>
-                <div class="sticker-row">
-                    <span class="sticker"                   data-emoji="🔷"><span class="sticker-icon" style="--icon: url('/images/icons/typescript.svg');"></span>TypeScript</span>
-                    <span class="sticker sticker--butter"   data-emoji="🟨"><span class="sticker-icon" style="--icon: url('/images/icons/javascript.svg');"></span>JavaScript</span>
-                    <span class="sticker sticker--pink"     data-emoji="⚛️"><span class="sticker-icon" style="--icon: url('/images/icons/react.svg');"></span>React</span>
-                    <span class="sticker sticker--mint"     data-emoji="🐍"><span class="sticker-icon" style="--icon: url('/images/icons/python.svg');"></span>Python</span>
-                    <span class="sticker sticker--butter"   data-emoji="☕"><span class="sticker-icon" style="--icon: url('/images/icons/openjdk.svg');"></span>Java</span>
-                    <span class="sticker sticker--butter"   data-emoji="🦅"><span class="sticker-icon" style="--icon: url('/images/icons/swift.svg');"></span>Swift</span>
-                    <span class="sticker"                   data-emoji="🅒"><span class="sticker-icon" style="--icon: url('/images/icons/c.svg');"></span>C</span>
-                    <span class="sticker sticker--pink"     data-emoji="➕"><span class="sticker-icon" style="--icon: url('/images/icons/cplusplus.svg');"></span>C++</span>
-                    <span class="sticker sticker--lavender" data-emoji="🗄️"><span class="sticker-icon" style="--icon: url('/images/icons/postgresql.svg');"></span>SQL</span>
-                    <span class="sticker sticker--mint"     data-emoji="🦫"><span class="sticker-icon" style="--icon: url('/images/icons/go.svg');"></span>Go</span>
-                    <span class="sticker sticker--pink"     data-emoji="☁️"><span class="sticker-icon" style="--icon: url('/images/icons/amazonwebservices.svg');"></span>AWS</span>
-                </div>
-            </div>
-        </aside>
-
-
-    <!-- ─── CONTENT ─────────────────────────────────────────── -->
-    <div class="content">
-
-      <nav class="navbar">
-        <a class="nav-link"        href="./about.html">About</a>
-        <a class="nav-link"        href="./resume.html">Resume</a>
-        <a class="nav-link active" href="./ghiblify.html">Ghiblify</a>
-      </nav>
-
-      <section class="article">
-        <div class="article-card">
-
-          <figure class="hero">
-            <img src="../ghiblify/promo/marquee.webp"
-                 alt="Ghiblify, a Studio Ghibli-themed new tab page for Chrome">
-          </figure>
-
-          <h2 class="typing typing--title" data-typing='["Ghiblify"]'>
-            <span class="typing-prompt">$</span><span class="typing-text"></span><span class="typing-caret"></span>
-          </h2>
-
-          <div class="page-intro">
-            <p>
-              <strong>Ghiblify</strong> is a Studio Ghibli–themed new tab page for Chrome ,
-              a calm, customizable dashboard of widgets over a rotating background of
-              Ghibli film stills.
-            </p>
-          </div>
-
-          <a class="cta-card"
-             href="https://chromewebstore.google.com/detail/Ghiblify/kdaipjfpbngmcginhhahacjkkkpbaefh"
-             target="_blank" rel="noopener">
-            <span class="cta-icon">
-              <img src="../images/soot_48.png" alt="" width="32" height="32">
-            </span>
-            <div class="cta-body">
-              <p class="cta-title">Ghiblify on the Chrome Web Store</p>
-              <p class="cta-text">Free, no account, works offline.</p>
-            </div>
-            <ion-icon class="cta-arrow" name="arrow-forward-outline"></ion-icon>
-          </a>
-
-          <div class="section">
-            <h3 class="section-title">Try it right here</h3>
-            <p class="game-intro">
-              The real extension, running in the page. Everything works except saving,
-              this copy keeps its state in memory, so a reload gives you a fresh tab.
-            </p>
-
-            <div class="demo-window" data-demo>
-              <div class="demo-bar">
-                <span class="demo-dots" aria-hidden="true"></span>
-                <span class="demo-tab">
-                  <img src="../images/soot_48.png" alt="" width="13" height="13">
-                  New Tab
-                </span>
-                <div class="demo-actions">
-                  <button class="demo-chip" type="button" data-demo-reset hidden>
-                    <ion-icon name="refresh-outline"></ion-icon>
-                    Reset
-                  </button>
-                  <button class="demo-chip" type="button" data-demo-fullscreen>
-                    <ion-icon name="expand-outline" data-demo-fs-icon></ion-icon>
-                    <span data-demo-fs-label>Fullscreen</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="demo-stage" data-demo-stage>
-                <iframe class="demo-frame"
-                        data-demo-frame
-                        title="Ghiblify new tab demo"
-                        allow="fullscreen; clipboard-write"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        loading="lazy"></iframe>
-
-                <button class="demo-poster" type="button" data-demo-poster
-                        style="background-image: url('../ghiblify/promo/screenshot-1.webp');">
-                  <span class="demo-poster-btn">
-                    <ion-icon name="play-outline"></ion-icon>
-                    Launch the live demo
-                  </span>
-                  <span class="demo-poster-note">
-                    Loads about 5&nbsp;MB. Best on a desktop-sized screen, or hit
-                    fullscreen once it's running.
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <p class="demo-hint">
-              <span>Hold <kbd>d</kbd> and drag to move widgets</span>
-              <span>Right-click a widget to edit it</span>
-              <span>Hover the left edge for the widget tray</span>
-              <span>Hover the right edge for bookmarks</span>
-            </p>
-          </div>
-
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <script src="../js/profile.js?v=6"></script>
-    <script src="../js/script.js?v=16"></script>
-
-  <!-- Live Ghiblify demo: scaled iframe + fullscreen -->
   <script>
     (function () {
-      var win = document.querySelector('[data-demo]');
-      if (!win) return;
+      var box = document.querySelector('[data-window]');
+      var frame = document.querySelector('[data-frame]');
+      if (!box || !frame) return;
 
-      var stage      = win.querySelector('[data-demo-stage]');
-      var frame      = win.querySelector('[data-demo-frame]');
-      var poster     = win.querySelector('[data-demo-poster]');
-      var resetBtn   = win.querySelector('[data-demo-reset]');
-      var fsBtn      = win.querySelector('[data-demo-fullscreen]');
-      var fsIcon     = win.querySelector('[data-demo-fs-icon]');
-      var fsLabel    = win.querySelector('[data-demo-fs-label]');
-
-      var SRC = '../ghiblify/demo/index.html';
-      // The app positions widgets in vw/vh, so the iframe's own
-      // viewport is what decides the layout. Pin it to a desktop size
-      // and scale the whole frame down to the column - shrinking the
-      // iframe itself instead would give the app a phone-shaped
-      // viewport and a layout no user actually sees.
-      var DEMO_W = 1440;
-      var DEMO_H = 900;
-      var launched = false;
-
-      stage.style.setProperty('--demo-w', DEMO_W + 'px');
-      stage.style.setProperty('--demo-h', DEMO_H + 'px');
-
-      function isFullscreen() {
-        return (document.fullscreenElement || document.webkitFullscreenElement) === win;
-      }
+      // The extension lays its widgets out in vw/vh for a desktop window.
+      // So the frame always gets a desktop-sized viewport, and the whole
+      // thing is scaled down to the little window on the page.
+      var WIDE = 1280;      // viewport width for the landscape window
+      var UPRIGHT = 820;    // and for the upright one on phones
 
       function fit() {
-        // Fullscreen runs the app 1:1 against the real screen; the CSS
-        // for :fullscreen drops the transform, so scale is irrelevant there.
-        var scale = isFullscreen() ? 1 : stage.clientWidth / DEMO_W;
-        stage.style.setProperty('--demo-scale', scale);
+        var w = box.clientWidth;
+        var h = box.clientHeight;
+        if (!w || !h) return;
+        var scale = Math.min(1, w / (w >= h ? WIDE : UPRIGHT));
+        frame.style.width = Math.round(w / scale) + 'px';
+        frame.style.height = Math.round(h / scale) + 'px';
+        frame.style.transform = 'scale(' + scale + ')';
       }
 
-      function launch() {
-        if (!launched) {
-          launched = true;
-          frame.src = SRC;
-          resetBtn.hidden = false;
-          poster.insertAdjacentHTML('afterend',
-            '<div class="demo-loading" data-demo-loading>waking the soot sprites…</div>');
-          frame.addEventListener('load', function () {
-            var loading = stage.querySelector('[data-demo-loading]');
-            if (loading) loading.remove();
-            // Keyboard shortcuts (hold `d` to drag) only reach the app
-            // once the iframe document has focus.
-            try { frame.contentWindow.focus(); } catch (e) { /* cross-origin guard */ }
-          });
-          poster.remove();
-        }
-        fit();
-      }
+      function ready() { box.classList.add('is-ready'); }
 
-      poster.addEventListener('click', launch);
+      frame.addEventListener('load', ready);
+      // the frame may have finished before this script ran
+      try {
+        var doc = frame.contentDocument;
+        if (doc && doc.readyState === 'complete' && doc.location.href !== 'about:blank') ready();
+      } catch (e) { /* ignore */ }
+      // never leave a working tab hidden
+      setTimeout(ready, 8000);
 
-      resetBtn.addEventListener('click', function () {
-        // Nothing is persisted, so reloading the frame is a full reset:
-        // default layout, fresh background, empty todos.
-        frame.src = SRC;
-      });
-
-      fsBtn.addEventListener('click', function () {
-        launch();
-        if (isFullscreen()) {
-          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-          return;
-        }
-        var request = win.requestFullscreen || win.webkitRequestFullscreen;
-        if (!request) return;
-        var result = request.call(win);
-        if (result && result.catch) result.catch(function () { /* denied */ });
-      });
-
-      function syncFullscreenUi() {
-        var on = isFullscreen();
-        fsIcon.setAttribute('name', on ? 'contract-outline' : 'expand-outline');
-        fsLabel.textContent = on ? 'Exit' : 'Fullscreen';
-        fit();
-        if (on) { try { frame.contentWindow.focus(); } catch (e) { /* ignore */ } }
-      }
-
-      document.addEventListener('fullscreenchange', syncFullscreenUi);
-      document.addEventListener('webkitfullscreenchange', syncFullscreenUi);
-
-      if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(box);
       window.addEventListener('resize', fit);
       fit();
     })();
   </script>
-
-  <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
 
 </body>
 </html>
