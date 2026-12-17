@@ -7,8 +7,8 @@
  * notes from middle C, with their sharps on the number row above them; z to m
  * are the white notes an octave lower, with their sharps on the a to l row.
  * Where a piano has no black key (4, 8, f, k) the key is a rest. Holding
- * shift bows the note on strings instead of striking it, and caps lock
- * keeps the strings on.
+ * shift turns the keys into percussion (a drum kit on the two lower rows,
+ * tuned mallets on the two upper ones), and caps lock keeps it that way.
  * While the mouse is moving, typed notes land (and sound) where it is.
  * Each mark carries its note name in pen, and each note has its own colour.
  * Touch and mouse play the white notes only: top half high, bottom half low,
@@ -17,7 +17,7 @@
  * The picture is the koi pond seen from above. A white key is an ivory koi
  * marked in the note's colour that darts off and swims away; a black key floats a lily pad,
  * now and then with a white lily on it; every note sends one ring of pen dots
- * across the water, and a bowed note is a long brush stroke.
+ * across the water, and a beat is only its ring, with the drum's name.
  * The koi and lilies are painted the way js/pond.js paints them: flat washes
  * first, then pen work in characters. Everything fades, and the water goes
  * back to being empty.
@@ -688,19 +688,20 @@
     return a;
   }
 
-  function spawn(key, x, y, bowed) {
+  function spawn(key, x, y, beat) {
     var k = S * key.size * rnd(0.92, 1.08);
-    /* a bowed note is always a brush stroke */
+    /* a beat leaves only a ring and the drum's name */
     var m = {
-      kind: bowed ? 'stroke' : key.kind, pig: key.pig, ch: key.name,
+      kind: beat ? 'beat' : key.kind, pig: key.pig, ch: beat ? beat.label : key.name,
       x: x, y: y, k: k, born: now(), rot: rnd(0, TAU), spin: rnd(-0.3, 0.3)
     };
     var i;
 
     m.pale = DARK[m.pig] && (m.kind === 'pad' || m.kind === 'stroke');
-    if (m.kind === 'rest') {
+    if (m.kind === 'rest' || m.kind === 'beat') {
       m.life = 4.5;
-      m.ring = dots(12);
+      m.big = beat ? beat.size : 1;
+      m.ring = dots(beat ? Math.round(14 * beat.size) : 12);
     } else if (m.kind === 'koi') {
       m.life = 11;
       m.b = pick(kois, m.pig, makeKoi, PIGMENTS[m.pig]);
@@ -794,7 +795,7 @@
     if (m.ring) {
       u = t / 4.5;
       if (u < 1) {
-        r = m.kind === 'rest' ? 8 + 44 * S * easeOut(u) : R * (0.4 + 1.2 * easeOut(u));
+        r = m.kind === 'rest' || m.kind === 'beat' ? (8 + 44 * S * easeOut(u)) * (m.big || 1) : R * (0.4 + 1.2 * easeOut(u));
         a = 0.55 * Math.pow(1 - u, 1.6) * smooth(t / 0.25);
         for (i = 0; i < m.ring.length; i++) {
           g = m.ring[i];
@@ -828,6 +829,157 @@
       g.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
       g.rotate(rnd(0, TAU));
       g.drawImage(b.c, -b.half * s * 1.3, -b.half * s, b.half * 2 * s * 1.3, b.half * 2 * s);
+    }
+  }
+
+  /* The water moves. Over the sheet lies a clear layer drawn by a small
+     WebGL shader, the same one the pond uses (js/pond.js): a slow swell that
+     lightens the slopes facing the sun and darkens the others, and a net of
+     sunlight that shifts and reforms, brighter where the water is ruffled.
+     It only adds light and shade; the notes are painted underneath as before. */
+  var LIGHT = [
+    'precision highp float;',
+    'uniform vec3 res;',                              /* css width, css height, device px per css px */
+    'uniform float t;',
+    'vec2 grad(vec2 i) {',
+    '  vec3 p = fract(vec3(i.xyx) * vec3(0.1031, 0.1030, 0.0973));',
+    '  p += dot(p, p.yzx + 33.33);',
+    '  return fract((p.xx + p.yz) * p.zy) * 2.0 - 1.0;',
+    '}',
+    'float noise(vec2 p) {',
+    '  vec2 i = floor(p), f = fract(p);',
+    '  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);',
+    '  return mix(mix(dot(grad(i), f), dot(grad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),',
+    '             mix(dot(grad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(grad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x), u.y);',
+    '}',
+    'float height(vec2 p, vec2 w) {',
+    '  vec2 a = vec2(dot(p, vec2(0.34, 0.94)), dot(p, vec2(0.94, -0.34))) + w;',
+    '  vec2 b = vec2(dot(p, vec2(-0.5, 0.87)), dot(p, vec2(0.87, 0.5))) + w * 0.6;',
+    '  return noise(vec2(a.x / 120.0 - t * 0.12, a.y / 230.0 + t * 0.03))',
+    '       + 0.45 * noise(vec2(b.x / 52.0 - t * 0.2, b.y / 104.0 - t * 0.04) + 31.7);',
+    '}',
+    'float web(vec2 p, float s) {',
+    '  vec2 q = mod(p, 6.2831853) - 250.0, i = q;',
+    '  float c = 1.0;',
+    '  for (int n = 0; n < 5; n++) {',
+    '    float k = s * (1.0 - 3.5 / float(n + 1));',
+    '    i = q + vec2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x));',
+    '    c += 1.0 / length(vec2(q.x / (sin(i.x + k) / 0.005), q.y / (cos(i.y + k) / 0.005)));',
+    '  }',
+    '  c = 1.17 - pow(c / 5.0, 1.4);',
+    '  return pow(abs(c), 8.0);',
+    '}',
+    'void main() {',
+    '  vec2 p = vec2(gl_FragCoord.x, res.y * res.z - gl_FragCoord.y) / res.z;',
+    '  vec2 w = 46.0 * vec2(noise(p / 430.0 + vec2(0.0, t * 0.04)), noise(p / 430.0 + vec2(5.2, -t * 0.033)));',
+    '  float h = height(p, w);',
+    '  vec2 g = (vec2(height(p + vec2(2.0, 0.0), w), height(p + vec2(0.0, 2.0), w)) - h) * 25.0;',
+    '  float ruffle = 0.35 + 0.65 * smoothstep(-0.25, 0.3, noise(p / 380.0 + vec2(t * 0.03, 3.7)));',
+    '  float net = (web((p + w * 1.4 + g * 9.0) * vec2(0.019, 0.025), t * 0.3 + 23.0) - 0.2) * ruffle * 0.15;',
+    '  float shade = dot(g, vec2(0.7, -0.7)) * 0.03 + net;',           /* lighter above zero, deeper below */
+    '  float a = clamp(abs(shade), 0.0, 0.5);',
+    '  vec3 tint = shade > 0.0 ? vec3(1.0, 0.985, 0.93) : vec3(0.36, 0.56, 0.58);',
+    '  gl_FragColor = vec4(tint * a, a);',
+    '}'
+  ].join('\n');
+
+  /* returns true if the live water started; otherwise the still tiles below are used */
+  function startWater() {
+    var c = doc.createElement('canvas'), gl = null, prog, U = {}, px = 1, began = now();
+    var still = win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try { gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
+    if (!gl) return false;
+    function shader(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+    }
+    function build() {
+      var fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+      var vs = shader(gl.VERTEX_SHADER, 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }');
+      var fs = shader(gl.FRAGMENT_SHADER, LIGHT);
+      if (!fine || !fine.precision || !vs || !fs) return false;
+      prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, 0, 'at');
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      U.res = gl.getUniformLocation(prog, 'res');
+      U.t = gl.getUniformLocation(prog, 't');
+      gl.clearColor(0, 0, 0, 0);
+      return true;
+    }
+    if (!build()) return false;
+
+    c.className = 'water-light';
+    c.setAttribute('aria-hidden', 'true');
+    canvas.parentNode.insertBefore(c, canvas.nextSibling);
+
+    var ok = true;
+    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; });
+    c.addEventListener('webglcontextrestored', function () { ok = build(); size(); });
+
+    function size() {
+      var w = win.innerWidth, h = win.innerHeight;
+      if (!w || !h || !ok) return;
+      px = Math.min(win.devicePixelRatio || 1, 1.5);
+      c.width = Math.round(w * px); c.height = Math.round(h * px);
+      gl.viewport(0, 0, c.width, c.height);
+      gl.uniform3f(U.res, w, c.height / px, px);
+    }
+    function paint() {
+      if (ok) {
+        gl.uniform1f(U.t, still ? 0 : now() - began);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      if (!still) win.requestAnimationFrame(paint);
+    }
+    win.addEventListener('resize', function () { size(); if (still) paint(); });
+    size();
+    win.requestAnimationFrame(paint);
+    return true;
+  }
+
+  /* Without WebGL the water still moves a little: a net of light lies over the
+     sheet and drifts. It is painted once onto a small tile that repeats, and
+     two copies of it slide slowly past each other (piano-art.css moves them),
+     so nothing has to be redrawn while the page is idle. */
+  function paintShimmer() {
+    var n = 256, c = doc.createElement('canvas'), k, layer;
+    if (doc.querySelector('.shimmer')) return;
+    c.width = c.height = n;
+    var g = c.getContext('2d'), img = g.createImageData(n, n), d = img.data, x, y, i, px, py, ix, iy, v, t = 23;
+    for (y = 0; y < n; y++) {
+      for (x = 0; x < n; x++) {
+        /* the same pattern as the pond's surface (js/pond.js, `web`): it repeats every tile */
+        px = x / n * TAU - 250; py = y / n * TAU - 250;
+        ix = px; iy = py; v = 1;
+        for (i = 0; i < 5; i++) {
+          k = t * (1 - 3.5 / (i + 1));
+          var nx = px + Math.cos(k - ix) + Math.sin(k + iy);
+          iy = py + Math.sin(k - iy) + Math.cos(k + ix);
+          ix = nx;
+          v += 1 / Math.hypot(px / (Math.sin(ix + k) / 0.005), py / (Math.cos(iy + k) / 0.005));
+        }
+        v = Math.pow(Math.abs(1.17 - Math.pow(v / 5, 1.4)), 8);
+        i = (y * n + x) * 4;
+        d[i] = 255; d[i + 1] = 252; d[i + 2] = 240;
+        d[i + 3] = clamp((v - 0.2) * 150, 0, 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    for (k = 0; k < 2; k++) {
+      layer = doc.createElement('div');
+      layer.className = 'shimmer shimmer-' + (k ? 'b' : 'a');
+      layer.setAttribute('aria-hidden', 'true');
+      layer.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+      canvas.parentNode.insertBefore(layer, canvas.nextSibling);
     }
   }
 
@@ -898,7 +1050,7 @@
 
   /* ─── the sound: a soft, felted piano with the pedal down ──────── */
 
-  var ac = null, bus = null, wave = null;
+  var ac = null, bus = null, dry = null, wave = null;
 
   function audio() {
     if (ac) {
@@ -937,6 +1089,15 @@
     send.connect(room);
     room.connect(out);
 
+    /* the drums stand nearer: less of the room than the piano has */
+    dry = ac.createGain();
+    dry.gain.value = 0.5;
+    dry.connect(out);
+    var nearRoom = ac.createGain();
+    nearRoom.gain.value = 0.14;
+    dry.connect(nearRoom);
+    nearRoom.connect(room);
+
     /* a few gentle overtones: more bell than hammer */
     var re = new Float32Array([0, 0, 0, 0, 0, 0, 0]);
     var im = new Float32Array([0, 1, 0.42, 0.16, 0.08, 0.035, 0.015]);
@@ -947,14 +1108,14 @@
   }
 
   /* a note sits left or right in the room, where its mark is on the page */
-  function out(node, pan) {
+  function out(node, pan, to) {
     if (pan && ac.createStereoPanner) {
       var sp = ac.createStereoPanner();
       sp.pan.value = pan;
       node.connect(sp);
-      sp.connect(bus);
+      sp.connect(to || bus);
     } else {
-      node.connect(bus);
+      node.connect(to || bus);
     }
   }
 
@@ -996,77 +1157,157 @@
     a.onended = function () { lp.disconnect(); };
   }
 
-  /* the same note bowed: swells in, holds for as long as the key is down,
-     then fades. returns a handle whose stop() lifts the bow */
-  function bow(midi, pan) {
-    if (!audio()) return null;
-    var t = ac.currentTime;
-    var f = 440 * Math.pow(2, (midi - 69) / 12);
-    var u = clamp((midi - 42) / 45, 0, 1);
+  /* ─── beats: with shift held the keys are percussion ───────────── */
 
-    var g = ac.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.setTargetAtTime(0.085 - 0.03 * u, t, 0.22);
+  /* which drum each key is. the bottom row is the kit itself, the row above
+     it the hand percussion; the two upper rows are mallets tuned to the
+     key's own note (a rest there is a rim click) */
+  var KIT = {
+    3: ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh'],
+    2: ['rim', 'clap', 'shaker', 'bell', 'wood', 'congalow', 'congahigh', 'tamb', 'crash']
+  };
+  var LABEL = {
+    kick: 'kick', snare: 'snare', hat: 'hat', open: 'open hat', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom',
+    rim: 'rim', clap: 'clap', shaker: 'shaker', bell: 'bell', wood: 'wood', congalow: 'conga', congahigh: 'conga',
+    tamb: 'tamb', crash: 'crash'
+  };
+  var WEIGHT = { kick: 1.6, tomlow: 1.35, tommid: 1.25, tomhigh: 1.15, crash: 1.7, snare: 1.2 };
 
-    var lp = ac.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 0.7;
-    lp.frequency.setValueAtTime(Math.min(f * 2, 1800), t);
-    lp.frequency.setTargetAtTime(Math.min(f * 4.5, 3400), t, 0.5);
+  function beatOf(key) {
+    var kit = KIT[key.row], col = Math.round(key.x - LAYOUT[key.row][1] - 0.5);
+    var drum = kit ? kit[col % kit.length] : key.midi == null ? 'rim' : 'mallet';
+    return { drum: drum, label: drum === 'mallet' ? key.name : LABEL[drum], size: WEIGHT[drum] || 1 };
+  }
 
-    /* a slow, shallow vibrato that arrives after the note has settled */
-    var lfo = ac.createOscillator(), depth = ac.createGain();
-    lfo.frequency.value = 4.8;
-    depth.gain.setValueAtTime(0, t);
-    depth.gain.setTargetAtTime(7, t + 0.35, 0.6);
-    lfo.connect(depth);
-
-    var oscs = [-7, 0, 6].map(function (cents) {
-      var o = ac.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      o.detune.value = cents;
-      depth.connect(o.detune);
-      o.connect(g);
-      o.start(t);
-      return o;
-    });
-    lfo.start(t);
-    g.connect(lp);
-    out(lp, pan);
-
-    var done = false;
-    function stop() {
-      if (done) return;
-      done = true;
-      var n = ac.currentTime, end = n + 3.5;
-      g.gain.cancelScheduledValues(n);
-      g.gain.setTargetAtTime(0, n, 0.5);
-      oscs.forEach(function (o) { o.stop(end); });
-      lfo.stop(end);
-      oscs[0].onended = function () { lp.disconnect(); };
+  var hiss = null;       // a second of white noise, shared by everything that hisses
+  function noise(t, len) {
+    var n, d, i, src;
+    if (!hiss) {
+      n = ac.sampleRate;
+      hiss = ac.createBuffer(1, n, n);
+      d = hiss.getChannelData(0);
+      for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     }
-    win.setTimeout(stop, 12000);      // never drone forever
-    return { stop: stop };
+    src = ac.createBufferSource();
+    src.buffer = hiss;
+    src.loop = true;
+    src.start(t, Math.random());
+    src.stop(t + len + 0.05);
+    return src;
+  }
+  function tone(type, t, len, f0, f1, glide) {
+    var o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + glide);
+    o.start(t);
+    o.stop(t + len);
+    return o;
+  }
+  function through(type, freq, q, src) {
+    var f = ac.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    src.connect(f);
+    return f;
+  }
+  /* shape a sound into a hit: up in `attack`, away in `decay` */
+  function strike(node, pan, t, peak, attack, decay) {
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    node.connect(g);
+    out(g, pan, dry);
+    win.setTimeout(function () { g.disconnect(); }, (t - ac.currentTime + attack + decay + 0.4) * 1000);
+  }
+
+  function drum(name, midi, pan) {
+    if (!audio()) return;
+    var t = ac.currentTime, f, b;
+    function tom(hz) { strike(tone('sine', t, 0.5, hz * 1.7, hz, 0.09), pan, t, 0.75, 0.003, 0.32); }
+    function conga(hz) { strike(tone('sine', t, 0.3, hz * 1.25, hz, 0.03), pan, t, 0.6, 0.002, 0.2); }
+    switch (name) {
+      case 'kick':
+        strike(tone('sine', t, 0.6, 150, 42, 0.11), pan, t, 0.95, 0.003, 0.42);
+        strike(tone('triangle', t, 0.1, 320, 70, 0.03), pan, t, 0.3, 0.001, 0.05);
+        break;
+      case 'snare':
+        strike(through('bandpass', 1900, 0.8, noise(t, 0.25)), pan, t, 0.55, 0.002, 0.17);
+        strike(tone('triangle', t, 0.15, 200, 140, 0.06), pan, t, 0.35, 0.002, 0.09);
+        break;
+      case 'hat': strike(through('highpass', 7500, 0.7, noise(t, 0.08)), pan, t, 0.3, 0.001, 0.045); break;
+      case 'open': strike(through('highpass', 6500, 0.7, noise(t, 0.4)), pan, t, 0.26, 0.002, 0.32); break;
+      case 'tomlow': tom(82); break;
+      case 'tommid': tom(110); break;
+      case 'tomhigh': tom(147); break;
+      case 'clap':
+        [0, 0.012, 0.026].forEach(function (d, i) {
+          strike(through('bandpass', 1300, 1.2, noise(t + d, 0.2)), pan, t + d, 0.42, 0.001, i < 2 ? 0.02 : 0.16);
+        });
+        break;
+      case 'rim':
+        strike(tone('triangle', t, 0.06, 820), pan, t, 0.42, 0.001, 0.035);
+        strike(tone('square', t, 0.04, 1750), pan, t, 0.1, 0.001, 0.02);
+        break;
+      case 'shaker': strike(through('highpass', 5200, 0.7, noise(t, 0.12)), pan, t, 0.24, 0.018, 0.07); break;
+      case 'bell':
+        b = through('bandpass', 900, 2, tone('square', t, 0.4, 540));
+        tone('square', t, 0.4, 805).connect(b);
+        strike(b, pan, t, 0.22, 0.002, 0.26);
+        break;
+      case 'wood': strike(tone('sine', t, 0.1, 1050, 900, 0.03), pan, t, 0.5, 0.001, 0.06); break;
+      case 'congalow': conga(196); break;
+      case 'congahigh': conga(262); break;
+      case 'tamb':
+        strike(through('highpass', 8500, 0.7, noise(t, 0.2)), pan, t, 0.22, 0.001, 0.12);
+        strike(through('highpass', 8500, 0.7, noise(t + 0.03, 0.15)), pan, t + 0.03, 0.14, 0.001, 0.09);
+        break;
+      case 'crash': strike(through('highpass', 4200, 0.5, noise(t, 1.3)), pan, t, 0.24, 0.003, 1.1); break;
+      default:
+        /* a mallet: the key's own note, struck on wood */
+        f = 440 * Math.pow(2, (midi - 69) / 12);
+        strike(tone('sine', t, 0.9, f), pan, t, 0.5, 0.002, 0.55 - 0.25 * clamp((midi - 42) / 45, 0, 1));
+        strike(tone('sine', t, 0.2, f * 4), pan, t, 0.12, 0.001, 0.07);
+    }
   }
 
   /* ─── playing ──────────────────────────────────────────────────── */
 
-  function note(key, x, y, bowed) {
-    var voice = null;
+  /* `beats`: play the key as percussion instead of as a note */
+  function note(key, x, y, beats) {
+    var beat = beats ? beatOf(key) : null;
     resize();                                   // no-op unless the size changed unnoticed
     var pan = clamp((x / W - 0.5) * 1.4, -0.7, 0.7);
-    if (key.midi != null) {
-      if (bowed) voice = bow(key.midi, pan);
-      else play(key.midi, pan);
-    }
-    spawn(key, x, y, bowed && key.midi != null);
+    if (beat) drum(beat.drum, key.midi, pan);
+    else if (key.midi != null) play(key.midi, pan);
+    spawn(key, x, y, beat);
     kick();
     if (!played) {
       played = true;
       if (hint) hint.classList.add('is-gone');
     }
-    return voice;
+  }
+
+  /* Notes played together do not land on top of one another: a new one is
+     moved off any mark made in the last moment, far enough that they only
+     partly overlap. */
+  function apart(p, key) {
+    var room = 130 * S * key.size, t = now(), tries, i, m, d, near, best, a;
+    for (tries = 0; tries < 6; tries++) {
+      near = null; best = room;
+      for (i = 0; i < marks.length; i++) {
+        m = marks[i];
+        if (t - m.born > 1.5) continue;
+        d = Math.hypot(p[0] - m.x, p[1] - m.y);
+        if (d < best) { best = d; near = m; }
+      }
+      if (!near) break;
+      a = best < 1 ? rnd(0, TAU) : Math.atan2(p[1] - near.y, p[0] - near.x) + rnd(-0.5, 0.5);
+      p = [clamp(near.x + Math.cos(a) * room * rnd(1, 1.15), 24, W - 24), clamp(near.y + Math.sin(a) * room * rnd(1, 1.15), 60, H - 40)];
+    }
+    return p;
   }
 
   /* typing: the keyboard is a small map of the page */
@@ -1099,7 +1340,7 @@
     return [clamp(mouse.x + rnd(-j, j), 0, W), clamp(mouse.y + rnd(-j, j), 0, H)];
   }
 
-  var held = {};       // key code -> true, or the bowed voice to stop on release
+  var held = {};       // key code -> true while it is down
   var fingers = {};    // pointer id -> letter under it
 
   function release(code) {
@@ -1114,10 +1355,10 @@
     if (!key || held[e.code]) return;
     e.preventDefault();
     resize();
-    var p = placeOf(key);
-    /* shift bows one note; caps lock keeps the bow out until it is turned off */
-    var bowed = e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock'));
-    held[e.code] = note(key, p[0], p[1], bowed) || true;
+    var p = apart(placeOf(key), key);
+    /* shift makes it a beat; caps lock keeps the drums out until it is turned off */
+    note(key, p[0], p[1], e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+    held[e.code] = true;
   });
 
   win.addEventListener('keyup', function (e) { release(e.code); });
@@ -1138,7 +1379,7 @@
     fingers[e.pointerId] = key.ch;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     e.preventDefault();
-    note(key, p[0], p[1]);
+    note(key, p[0], p[1], e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
   });
 
   /* drag a finger through the water: each new note it reaches plays */
@@ -1203,6 +1444,7 @@
 
   function start() {
     paintGrain();
+    if (!startWater()) paintShimmer();
     resize();
     win.addEventListener('resize', resize);
     /* the koi and lilies carry pen work: repaint them once the pen's font is in */
