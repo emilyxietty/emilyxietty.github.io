@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
     <link rel="stylesheet" href="../css/header.css?v=2">
-    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=7">
+    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=8">
 </head>
 
 <body>
 
     <!-- the whole page is the instrument: static/piano-art/piano-art.js paints every note here -->
-    <canvas id="paper" role="img" aria-label="a sheet of water. press a letter or number key, or tap anywhere, to play a note and leave a mark. hold shift, or turn on caps lock, for percussion."></canvas>
+    <canvas id="paper" role="img" aria-label="a sheet of water. play the keys a to l, or the keyboard at the bottom, to sound a note and leave a mark. the number keys choose the octave, and shift turns the keys into drums."></canvas>
     <div class="grain" aria-hidden="true"></div>
 
     <!-- the same on every inner page: css/header.css -->
@@ -36,7 +36,7 @@
     <h1 class="sr-only">make music</h1>
 
     <p class="hint" id="hint">
-        <span class="hint-keys">press any key · hold shift for beats</span>
+        <span class="hint-keys">play a to l · numbers change the octave · shift for beats</span>
         <span class="hint-touch">play the keys, or tap the water</span>
     </p>
 
@@ -46,19 +46,16 @@
     <section class="help" id="help" aria-label="how to play" hidden>
         <h2>how to play</h2>
 
-        <div class="help-keys">
-            <p>the keyboard is laid out like a piano. each key shows the note it plays.</p>
-            <div class="keymap" id="keymap" aria-hidden="true"></div>
-        </div>
-
         <dl>
-            <div class="help-keys"><dt>q to p</dt><dd>white notes, from middle c up</dd></div>
-            <div class="help-keys"><dt>z to m</dt><dd>white notes, an octave lower</dd></div>
-            <div class="help-keys"><dt>numbers, a to l</dt><dd>the sharps, sitting between the notes below them</dd></div>
-            <div class="help-keys"><dt>shift</dt><dd>hold for beats: a drum kit on the two lower rows, mallets on the two upper. caps lock keeps them on</dd></div>
-            <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click or drag to play white notes</dd></div>
-            <div class="help-touch"><dt>the keys</dt><dd>a piano along the bottom, from middle c. slide a finger to run along it. "beats" turns the keys into drums</dd></div>
-            <div class="help-touch"><dt>the water</dt><dd>tap or drag for white notes. top half is high, bottom half is low, left to right goes up</dd></div>
+            <div class="help-keys"><dt>a to l</dt><dd>the white notes, from c up to the d above the next c</dd></div>
+            <div class="help-keys"><dt>w e · t y u · o p</dt><dd>the sharps, each above and between the two notes it sits between</dd></div>
+            <div class="help-keys"><dt>1 to 7</dt><dd>choose the octave. 4 puts middle c under a</dd></div>
+            <div class="help-keys"><dt>shift</dt><dd>hold for beats: every key becomes a drum. caps lock keeps them on</dd></div>
+            <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click the keys, or click and drag on the water</dd></div>
+            <div class="help-touch"><dt>the keys</dt><dd>a piano along the bottom. slide a finger to run along it</dd></div>
+            <div class="help-touch"><dt>the slider</dt><dd>chooses the octave, 1 to 7. 4 starts on middle c</dd></div>
+            <div class="help-touch"><dt>beats</dt><dd>turns the keys into drums, and back</dd></div>
+            <div class="help-touch"><dt>the water</dt><dd>tap or drag for white notes. left to right goes up, and the top half is an octave higher</dd></div>
             <div><dt>on the water</dt><dd>white notes are koi, sharps are lily pads, a beat is a ring with the drum's name</dd></div>
         </dl>
     </section>
@@ -68,7 +65,7 @@
     </noscript>
 
     <script src="../js/header.js?v=1"></script>
-    <script src="../static/piano-art/piano-art.js?v=10"></script>
+    <script src="../static/piano-art/piano-art.js?v=11"></script>
 </body>
 
 </html>

@@ -3,16 +3,16 @@
 /*
  * piano art: the whole page is a quiet instrument.
  *
- * The keyboard is laid out like two piano manuals. q to p are the white
- * notes from middle C, with their sharps on the number row above them; z to m
- * are the white notes an octave lower, with their sharps on the a to l row.
- * Where a piano has no black key (4, 8, f, k) the key is a rest. Holding
- * shift turns the keys into percussion (a drum kit on the two lower rows,
- * tuned mallets on the two upper ones), and caps lock keeps it that way.
+ * One octave and a little more lies on the home row: a to l are the white
+ * notes from C up to the D above the next C, and their sharps are on the row
+ * above them (w e, t y u, o p), as a piano's black keys sit above the white.
+ * The number keys 1 to 7 choose the octave; 4 puts middle C under a. Holding
+ * shift turns the keys into a drum kit, and caps lock keeps it that way.
  * While the mouse is moving, typed notes land (and sound) where it is.
- * Each mark carries its note name in pen, and each note has its own colour.
- * Touch and mouse play the white notes only: top half high, bottom half low,
- * left to right going up, and the mark lands under your finger.
+ * Each mark carries its note in pen (f5, c#4), and each note has its own
+ * colour. Touch and mouse on the water play the white notes: left to right
+ * going up, the top half an octave higher, and the mark lands under your
+ * finger. A keyboard along the bottom shows all of this and can be played.
  *
  * The picture is the koi pond seen from above. A white key is an ivory koi
  * marked in the note's colour that darts off and swims away; a black key floats a lily pad,
@@ -57,40 +57,59 @@
   /* dark washes get their note name in pale ink so it can still be read */
   var DARK = PIGMENTS.map(function (c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] < 95; });
 
-  /* the computer keyboard as two piano manuals: each row is
-     [letters, stagger of the physical row, midi notes (null = no black key)] */
-  var LAYOUT = [
-    ['1234567890', 0,    [58, 61, 63, null, 66, 68, 70, null, 73, 75]],   // sharps of the upper manual
-    ['qwertyuiop', 0.5,  [60, 62, 64, 65, 67, 69, 71, 72, 74, 76]],       // middle C upward
-    ['asdfghjkl',  0.75, [46, 49, 51, null, 54, 56, 58, null, 61]],       // sharps of the lower manual
-    ['zxcvbnm',    1.25, [48, 50, 52, 53, 55, 57, 59]]                    // the octave below
-  ];
-  var ROW_Y = [0.24, 0.37, 0.58, 0.71];             // where each row lands on the page
+  /* The keys: nine white notes on the home row, the sharps on the row above
+     each sitting after the white key it follows, and a drum for each when
+     shift is held. */
+  var WHITE_KEYS = 'asdfghjkl';                     // c d e f g a b c d
+  var STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14];       // semitones above the octave's c
+  var SHARP_KEYS = { w: 0, e: 1, t: 3, y: 4, u: 5, o: 7, p: 8 };   // letter -> the white key it follows
+  var WHITE_KIT = ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh', 'clap', 'crash'];
+  var SHARP_KIT = { w: 'rim', e: 'shaker', t: 'bell', y: 'wood', u: 'congalow', o: 'congahigh', p: 'tamb' };
+  var OCT_MIN = 1, OCT_MAX = 7;
+  var octave = 4;        // the octave the home row plays: 4 is middle C under a
+  var onOctave = null;   // the keyboard on screen asks to be told when it changes
   var MAX_MARKS = 70;
 
   var byCode = {};       // KeyboardEvent.code -> key
-  var naturals = [[], []];   // the white notes, upper then lower, for pointing
+  var whiteKeys = [];    // the white keys, low to high, for pointing
+  var allKeys = [];
   (function () {
-    var r, c, row, ch, midi, sharp, key;
-    for (r = 0; r < LAYOUT.length; r++) {
-      row = LAYOUT[r];
-      sharp = r % 2 === 0;
-      for (c = 0; c < row[0].length; c++) {
-        ch = row[0].charAt(c);
-        midi = row[2][c];
-        key = {
-          ch: ch, row: r, x: c + row[1] + 0.5, midi: midi,
-          name: midi == null ? '·' : NAMES[midi % 12],      // what is penned on the water
-          pig: midi == null ? 0 : midi % 12,
-          /* white keys are koi, black keys float pads, a gap is only a raindrop */
-          kind: midi == null ? 'rest' : sharp ? 'pad' : 'koi',
-          size: r < 2 ? 0.6 : 0.82                           // low notes are larger
-        };
-        byCode[(ch >= '0' && ch <= '9' ? 'Digit' : 'Key') + ch.toUpperCase()] = key;
-        if (!sharp) naturals[r < 2 ? 0 : 1].push(key);
-      }
+    var i, ch, def;
+    for (i = 0; i < WHITE_KEYS.length; i++) {
+      ch = WHITE_KEYS.charAt(i);
+      def = { ch: ch, white: true, col: i, semi: STEPS[i], drum: WHITE_KIT[i] };
+      byCode['Key' + ch.toUpperCase()] = def;
+      whiteKeys.push(def);
+      allKeys.push(def);
+    }
+    for (ch in SHARP_KEYS) {
+      if (!SHARP_KEYS.hasOwnProperty(ch)) continue;
+      def = { ch: ch, white: false, col: SHARP_KEYS[ch] + 0.5, semi: STEPS[SHARP_KEYS[ch]] + 1, drum: SHARP_KIT[ch] };
+      byCode['Key' + ch.toUpperCase()] = def;
+      allKeys.push(def);
     }
   })();
+
+  /* a key in an octave is a note: what it sounds, what is penned beside its
+     mark, and what it looks like on the water */
+  function noteOf(def, oct) {
+    var midi = 12 * (oct + 1) + def.semi, o = Math.floor(midi / 12) - 1;
+    return {
+      def: def, ch: def.ch, col: def.col, midi: midi, oct: o,
+      name: NAMES[midi % 12], label: NAMES[midi % 12] + o,
+      pig: midi % 12,
+      /* white keys are koi, black keys float pads; low notes are larger */
+      kind: def.white ? 'koi' : 'pad',
+      size: clamp(0.92 - 0.085 * (o - 2), 0.5, 0.92)
+    };
+  }
+
+  function setOctave(n) {
+    n = clamp(Math.round(n), OCT_MIN, OCT_MAX);
+    if (n === octave) return;
+    octave = n;
+    if (onOctave) onOctave();
+  }
 
   var DPR = 1, W = 0, H = 0, S = 1;
   var ground = null;     // the empty water, painted once per size
@@ -692,7 +711,7 @@
     var k = S * key.size * rnd(0.92, 1.08);
     /* a beat leaves only a ring and the drum's name */
     var m = {
-      kind: beat ? 'beat' : key.kind, pig: key.pig, ch: beat ? beat.label : key.name,
+      kind: beat ? 'beat' : key.kind, pig: key.pig, ch: beat ? beat.label : key.label,
       x: x, y: y, k: k, born: now(), rot: rnd(0, TAU), spin: rnd(-0.3, 0.3)
     };
     var i;
@@ -1202,13 +1221,8 @@
 
   /* ─── beats: with shift held the keys are percussion ───────────── */
 
-  /* which drum each key is. the bottom row is the kit itself, the row above
-     it the hand percussion; the two upper rows are mallets tuned to the
-     key's own note (a rest there is a rim click) */
-  var KIT = {
-    3: ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh'],
-    2: ['rim', 'clap', 'shaker', 'bell', 'wood', 'congalow', 'congahigh', 'tamb', 'crash']
-  };
+  /* which drum each key is: the kit along the home row, the hand percussion
+     on the row above (WHITE_KIT and SHARP_KIT, by the keys) */
   var LABEL = {
     kick: 'kick', snare: 'snare', hat: 'hat', open: 'open hat', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom',
     rim: 'rim', clap: 'clap', shaker: 'shaker', bell: 'bell', wood: 'wood', congalow: 'conga', congahigh: 'conga',
@@ -1217,9 +1231,8 @@
   var WEIGHT = { kick: 1.6, tomlow: 1.35, tommid: 1.25, tomhigh: 1.15, crash: 1.7, snare: 1.2 };
 
   function beatOf(key) {
-    var kit = KIT[key.row], col = Math.round(key.x - LAYOUT[key.row][1] - 0.5);
-    var drum = kit ? kit[col % kit.length] : key.midi == null ? 'rim' : 'mallet';
-    return { drum: drum, label: drum === 'mallet' ? key.name : LABEL[drum], size: WEIGHT[drum] || 1 };
+    var drum = key.def.drum;
+    return { drum: drum, label: LABEL[drum], size: WEIGHT[drum] || 1 };
   }
 
   var hiss = null;       // a second of white noise, shared by everything that hisses
@@ -1353,17 +1366,18 @@
     return p;
   }
 
-  /* typing: the keyboard is a small map of the page */
+  /* typing: the keys run left to right across the page, higher octaves
+     higher up it, and the sharps a little above their neighbours */
   function homeOf(key) {
-    var x = W * (0.1 + 0.8 * key.x / 11.25);
-    var y = H * ROW_Y[key.row];
-    return [clamp(x + rnd(-0.025, 0.025) * W, 24, W - 24), clamp(y + rnd(-0.045, 0.045) * H, 60, H - 40)];
+    var x = W * (0.14 + 0.72 * key.col / 8);
+    var y = H * clamp(0.5 - 0.075 * (key.oct - 4) - (key.def.white ? 0 : 0.06), 0.15, 0.64);
+    return [clamp(x + rnd(-0.025, 0.025) * W, 24, W - 24), clamp(y + rnd(-0.04, 0.04) * H, 60, H - 40)];
   }
 
-  /* pointing: white notes only. top half high, bottom half low, left to right going up */
+  /* pointing at the water: white notes only. left to right going up, and the top half an octave higher */
   function keyAt(x, y) {
-    var row = naturals[y < H * 0.5 ? 0 : 1];
-    return row[clamp(Math.floor(x / W * row.length), 0, row.length - 1)];
+    var def = whiteKeys[clamp(Math.floor(x / W * whiteKeys.length), 0, whiteKeys.length - 1)];
+    return noteOf(def, Math.min(OCT_MAX, octave + (y < H * 0.5 ? 1 : 0)));
   }
 
   /* while the mouse is moving, typed notes land under it instead of on the
@@ -1384,7 +1398,7 @@
   }
 
   var held = {};       // key code -> true while it is down
-  var fingers = {};    // pointer id -> letter under it
+  var fingers = {};    // pointer id -> the note under it
 
   function release(code) {
     var v = held[code];
@@ -1394,8 +1408,14 @@
 
   win.addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null;
-    if (!key || held[e.code]) return;
+    /* a number chooses the octave */
+    if (/^Digit[1-9]$/.test(e.code)) {
+      setOctave(+e.code.charAt(5));
+      return;
+    }
+    var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null;
+    if (!def || held[e.code]) return;
+    var key = noteOf(def, octave);
     e.preventDefault();
     resize();
     var p = apart(placeOf(key), key);
@@ -1419,7 +1439,7 @@
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     var p = pointerXY(e), key = keyAt(p[0], p[1]);
-    fingers[e.pointerId] = key.ch;
+    fingers[e.pointerId] = key.midi;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     e.preventDefault();
     note(key, p[0], p[1], e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
@@ -1429,8 +1449,8 @@
   canvas.addEventListener('pointermove', function (e) {
     if (!fingers.hasOwnProperty(e.pointerId)) return;
     var p = pointerXY(e), key = keyAt(p[0], p[1]);
-    if (key.ch === fingers[e.pointerId]) return;
-    fingers[e.pointerId] = key.ch;
+    if (key.midi === fingers[e.pointerId]) return;
+    fingers[e.pointerId] = key.midi;
     note(key, p[0], p[1]);
   });
 
@@ -1443,28 +1463,6 @@
   var helpBtn = doc.getElementById('help-btn');
   var help = doc.getElementById('help');
 
-  /* the key map is drawn from the same table the keys are read from */
-  function drawKeymap() {
-    var map = doc.getElementById('keymap');
-    if (!map) return;
-    LAYOUT.forEach(function (row) {
-      var line = doc.createElement('div');
-      line.className = 'keymap-row';
-      line.style.setProperty('--off', row[1]);
-      row[0].split('').forEach(function (ch, c) {
-        var midi = row[2][c], cell = doc.createElement('span'), top = doc.createElement('b'), note = doc.createElement('i');
-        cell.className = 'keymap-key' + (midi == null ? ' is-rest' : '');
-        top.textContent = ch;
-        note.textContent = midi == null ? '·' : NAMES[midi % 12];
-        if (midi != null) note.style.background = rgba(PIGMENTS[midi % 12], 0.42);
-        cell.appendChild(top);
-        cell.appendChild(note);
-        line.appendChild(cell);
-      });
-      map.appendChild(line);
-    });
-  }
-
   function setHelp(open) {
     if (!help || !helpBtn) return;
     help.hidden = !open;
@@ -1473,7 +1471,6 @@
   }
 
   if (help && helpBtn) {
-    drawKeymap();
     helpBtn.addEventListener('click', function () { setHelp(help.hidden); helpBtn.blur(); });
     win.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') setHelp(false);
@@ -1485,51 +1482,52 @@
 
   /* ─── the keyboard along the bottom ────────────────────────────── */
 
-  /* A piano keyboard lies along the bottom of the page. On a computer it is
-     two layers, like the rows that are typed on: the ten notes from middle C
-     on top (q to p, with the number row for its black keys) and the octave
-     below underneath (z to m, with a to l), set a little to the right as the
-     rows of a keyboard are. Each key carries the letter or number that plays
-     it; typing lights the key up, and it can be clicked. On a phone or tablet it is the
-     upper ten notes only, large enough for fingers, which can slide along it;
-     there the word "beats" turns the keys into the drum kit, since there is
-     no shift to hold. piano-art.css lays out both. */
+  /* A piano keyboard lies along the bottom of the page: the nine white keys
+     and their sharps. On a computer each key carries the letter that plays
+     it above its note, typing lights the key up, it can be clicked, and the
+     octaves 1 to 7 are listed above it with the current one marked. On a
+     phone or tablet the letters are left off, a finger can slide along the
+     keys, a slider chooses the octave, and the word "beats" turns the keys
+     into the drum kit, since there is no shift to hold. piano-art.css lays
+     out both. */
   function buildKeys() {
     var touch = win.matchMedia && win.matchMedia('(hover: none) and (pointer: coarse)');
-    var WHITE_KIT = ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh', 'clap', 'rim', 'crash'];
-    var BLACK_KIT = ['shaker', 'bell', 'wood', 'congalow', 'congahigh', 'tamb', 'rim'];
     var SHORT = { snare: 'snr', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom', crash: 'crsh', shaker: 'shk', congalow: 'cga', congahigh: 'cga' };
-    var box = doc.createElement('div'), mode = doc.createElement('button');
-    var beats = false, down = {}, all = [], byCh = {}, el;
+    var box = doc.createElement('div'), row = doc.createElement('div'), bar = doc.createElement('div');
+    var mode = doc.createElement('button'), nums = doc.createElement('div'), slide = doc.createElement('label');
+    var range = doc.createElement('input'), readout = doc.createElement('span');
+    var beats = false, down = {}, all = [], byCh = {}, i, b;
 
-    function make(into, cls, key) {
-      var cap = doc.createElement('span'), name = doc.createElement('span');
-      el = doc.createElement('div');
-      el.className = 'key ' + cls;
+    function isTouch() { return !!(touch && touch.matches); }
+
+    allKeys.forEach(function (def) {
+      var el = doc.createElement('div'), cap = doc.createElement('span'), name = doc.createElement('span');
+      /* the last sharp has no white key after it: it hangs off the end (and is left off a phone) */
+      el.className = 'key ' + (def.white ? 'key-white' : 'key-black') + (def.col > whiteKeys.length - 1 ? ' key-edge' : '');
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', key.name + ' (' + key.ch + ')');
+      if (!def.white) el.style.left = (def.col + 0.5) / whiteKeys.length * 100 + '%';   // on the join after its white key
       cap.className = 'key-cap';
-      cap.textContent = key.ch;                      // the computer key that plays it
+      cap.textContent = def.ch;                      // the computer key that plays it
       name.className = 'key-name';
       el.appendChild(cap);
       el.appendChild(name);
-      el.pianoKey = key;
-      into.appendChild(el);
+      el.def = def;
+      row.appendChild(el);
       all.push(el);
-      byCh[key.ch] = el;
-      return el;
-    }
-    /* which drum a key is: by the typing layout, or on a touch screen (ten
-       keys only) straight along the keyboard */
-    function beatFor(e) {
-      var d = e.touchDrum;
-      return touch && touch.matches && d ? { drum: d, label: LABEL[d], size: WEIGHT[d] || 1 } : beatOf(e.pianoKey);
-    }
+      byCh[def.ch] = el;
+    });
+
     function label() {
       all.forEach(function (e) {
-        var b = beats ? beatFor(e) : null;
-        e.lastChild.textContent = !b ? e.pianoKey.name : b.drum === 'mallet' ? e.pianoKey.name : SHORT[b.drum] || b.drum;
+        var key = noteOf(e.def, octave);
+        e.lastChild.textContent = beats ? SHORT[e.def.drum] || e.def.drum : key.label;
+        e.setAttribute('aria-label', (beats ? LABEL[e.def.drum] : key.label) + ' (' + e.def.ch + ')');
       });
+      for (i = 0; i < nums.children.length; i++) {
+        nums.children[i].setAttribute('aria-pressed', nums.children[i].value === String(octave) ? 'true' : 'false');
+      }
+      range.value = octave;
+      readout.textContent = 'octave ' + octave;
     }
     function setBeats(on) {
       if (on === beats) return;
@@ -1541,41 +1539,46 @@
 
     box.className = 'keys';
     box.setAttribute('aria-label', 'piano keys');
+    row.className = 'keys-row';
+    box.appendChild(row);
 
-    /* one layer: a row of white keys, and the row of black keys that goes with
-       it, each on the join just below the white note a semitone above it. A
-       black key at either end has only one white neighbour showing. */
-    function layer(cls, whiteRow, blackRow, kit, blackKit) {
-      var line = doc.createElement('div'), letters = LAYOUT[whiteRow][0], sharps = LAYOUT[blackRow][0];
-      var midis = [], i, key, at, w = 0, b = 0;
-      line.className = 'keys-row ' + cls;
-      line.style.setProperty('--n', letters.length);
-      for (i = 0; i < letters.length; i++) {
-        key = byCode['Key' + letters.charAt(i).toUpperCase()];
-        el = make(line, 'key-white', key);
-        if (kit) el.touchDrum = kit[w++ % kit.length];
-        midis.push(key.midi);
-      }
-      for (i = 0; i < sharps.length; i++) {
-        key = byCode[(blackRow === 0 ? 'Digit' : 'Key') + sharps.charAt(i).toUpperCase()];
-        if (!key || key.midi == null) continue;                      // a rest: no black key there
-        at = midis.indexOf(key.midi + 1);
-        if (at < 0) at = key.midi > midis[midis.length - 1] ? letters.length : 0;   // beyond either end: it sits at that edge
-        el = make(line, 'key-black' + (at === 0 || at === letters.length ? ' key-edge' : ''), key);
-        el.style.left = at / letters.length * 100 + '%';
-        if (blackKit && at > 0 && at < letters.length) el.touchDrum = blackKit[b++ % blackKit.length];
-      }
-      box.appendChild(line);
-    }
-    layer('is-upper', 1, 0, WHITE_KIT, BLACK_KIT);
-    layer('is-lower', 3, 2, null, null);
-    label();
-
+    /* above the keys: the octaves (numbers on a computer, a slider on a
+       phone), and the word that turns the keys into drums */
+    bar.className = 'keys-bar';
     mode.type = 'button';
     mode.className = 'keys-mode';
     mode.textContent = 'beats';
     mode.setAttribute('aria-pressed', 'false');
     mode.addEventListener('click', function () { setBeats(!beats); });
+
+    nums.className = 'keys-octaves';
+    nums.setAttribute('role', 'group');
+    nums.setAttribute('aria-label', 'octave');
+    nums.appendChild(doc.createElement('span')).textContent = 'octave';
+    for (i = OCT_MIN; i <= OCT_MAX; i++) {
+      b = doc.createElement('button');
+      b.type = 'button';
+      b.value = String(i);
+      b.textContent = String(i);
+      nums.appendChild(b);
+    }
+    nums.addEventListener('click', function (e) {
+      if (e.target && e.target.value) { setOctave(+e.target.value); e.target.blur(); }
+    });
+
+    slide.className = 'keys-slide';
+    range.type = 'range';
+    range.min = OCT_MIN; range.max = OCT_MAX; range.step = 1;
+    range.setAttribute('aria-label', 'octave');
+    range.addEventListener('input', function () { setOctave(+range.value); });
+    slide.appendChild(readout);
+    slide.appendChild(range);
+
+    bar.appendChild(mode);
+    bar.appendChild(nums);
+    bar.appendChild(slide);
+    onOctave = label;
+    label();
 
     function keyAtPoint(e) {
       var hit = doc.elementFromPoint(e.clientX, e.clientY);
@@ -1588,44 +1591,43 @@
       down[id] = target;
       if (!target) return;
       target.classList.add('is-down');
-      key = target.pianoKey;
+      key = noteOf(target.def, octave);
       p = apart(homeOf(key), key);
       /* with a mouse, shift (or caps lock) makes it a beat, as it does when typing */
-      if (!(touch && touch.matches)) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
-      note(key, p[0], p[1], beats ? beatFor(target) : false);
+      if (!isTouch()) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      note(key, p[0], p[1], beats);
     }
-    box.addEventListener('pointerdown', function (e) {
+    row.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
-      try { box.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+      try { row.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
       press(e.pointerId, keyAtPoint(e), e);
     });
-    box.addEventListener('pointermove', function (e) {
+    row.addEventListener('pointermove', function (e) {
       if (down.hasOwnProperty(e.pointerId)) press(e.pointerId, keyAtPoint(e), e);
     });
     function lift(e) {
       if (down[e.pointerId]) down[e.pointerId].classList.remove('is-down');
       delete down[e.pointerId];
     }
-    box.addEventListener('pointerup', lift);
-    box.addEventListener('pointercancel', lift);
+    row.addEventListener('pointerup', lift);
+    row.addEventListener('pointercancel', lift);
 
     /* typing lights the key it plays, and holding shift shows the drums */
     function typed(e, on) {
-      var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = key ? byCh[key.ch] : null;
-      if (!(touch && touch.matches)) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = def ? byCh[def.ch] : null;
+      if (!isTouch()) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
       if (el && !e.metaKey && !e.ctrlKey && !e.altKey) el.classList.toggle('is-down', on);
     }
     win.addEventListener('keydown', function (e) { typed(e, true); });
     win.addEventListener('keyup', function (e) { typed(e, false); });
     win.addEventListener('blur', function () {
       all.forEach(function (e) { e.classList.remove('is-down'); });
-      if (!(touch && touch.matches)) setBeats(false);
+      if (!isTouch()) setBeats(false);
     });
-    if (touch && touch.addEventListener) touch.addEventListener('change', label);
 
     doc.body.appendChild(box);
-    doc.body.appendChild(mode);
+    doc.body.appendChild(bar);
   }
 
   /* ─── start ────────────────────────────────────────────────────── */

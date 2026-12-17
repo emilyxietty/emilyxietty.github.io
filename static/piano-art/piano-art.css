@@ -172,18 +172,10 @@ body {
 
 /* ─── the keyboard along the bottom (built by piano-art.js) ───────── */
 
-:root {
-    --key-row: clamp(62px, 10vh, 86px);             /* one layer of keys */
-    --keys: calc(var(--key-row) * 2 + 8px);         /* both, and the gap between them */
-}
+:root { --keys: clamp(96px, 16vh, 132px); }
 
-/* on a computer: two layers, like the rows that are typed on. The upper
-   manual (q to p) is on top; the lower (z to m) sits under it, a little to
-   the right, as the rows of a keyboard do. */
+/* nine white keys and their sharps, centred */
 .keys {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
     position: fixed;
     left: 50%;
     bottom: 0;
@@ -197,17 +189,8 @@ body {
 .keys-row {
     position: relative;
     display: flex;
-    flex: 1;
     gap: 3px;
-    min-height: 0;
-}
-
-.keys-row.is-upper { width: 100%; }
-
-/* seven keys the width of the ten above, shifted three quarters of a key */
-.keys-row.is-lower {
-    width: 70%;
-    margin-left: 7.5%;
+    height: 100%;
 }
 
 .key {
@@ -216,61 +199,110 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    padding-bottom: 5px;
-    font-size: 9.5px;
-    line-height: 1.2;
+    padding-bottom: 8px;
+    font-size: 10px;
+    line-height: 1.25;
     letter-spacing: 0;
     cursor: pointer;
     transition: background-color 0.12s ease, transform 0.08s ease;
 }
 
-/* the computer key that plays it, above the name of the note */
-.key-cap { font-size: 11.5px; font-weight: 500; }
+/* the computer key that plays it, above the note */
+.key-cap { font-size: 12.5px; font-weight: 500; }
 
 /* ivory washes with a pen line round them, the water showing through */
 .key-white {
     flex: 1;
     border: 1px solid rgba(60, 58, 57, 0.3);
-    border-radius: 6px 6px 4px 4px;
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
     background: rgba(253, 250, 244, 0.74);
 }
 
-.keys-row.is-lower .key-white { border-bottom: 0; border-radius: 6px 6px 0 0; }
-
 .key-white .key-cap { opacity: 0.8; }
-.key-white .key-name { opacity: 0.45; }
+.key-white .key-name { opacity: 0.5; }
 
 .key-white.is-down {
     background: rgba(226, 236, 230, 0.95);
-    transform: translateY(2px);
+    transform: translateY(3px);
 }
 
 .key-black {
     position: absolute;
     top: 0;
     z-index: 1;
-    width: calc(62% / var(--n));
-    height: 60%;
-    padding-bottom: 3px;
+    width: 6.9%;
+    height: 58%;
+    padding-bottom: 5px;
     border-radius: 0 0 5px 5px;
     background: rgba(60, 58, 57, 0.84);
     color: #f4f1ea;
-    font-size: 8px;
+    font-size: 8.5px;
     transform: translateX(-50%);
 }
 
-.key-black .key-cap { font-size: 10px; }
-.key-black .key-name { opacity: 0.7; }
+.key-black .key-cap { font-size: 11px; }
+.key-black .key-name { opacity: 0.72; }
 
 .key-black.is-down {
     background: rgba(96, 110, 104, 0.95);
-    transform: translateX(-50%) translateY(2px);
+    transform: translateX(-50%) translateY(3px);
 }
 
-/* the word that turns the keys into drums: only where there is no shift key */
-.keys-mode { display: none; }
+/* above the keys: which octave they are playing */
+.keys-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--keys) + 8px);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2ch;
+    width: min(100% - 48px, 600px);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
 
-/* on a phone or tablet: the upper ten notes only, full width, and no letters */
+.keys-bar > * { pointer-events: auto; }
+
+.keys-bar button {
+    margin: 0;
+    padding: 2px 3px;
+    border: 0;
+    border-bottom: 1px dashed transparent;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    opacity: 0.5;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.keys-bar button:hover { opacity: 0.85; }
+
+.keys-bar button[aria-pressed="true"] {
+    opacity: 1;
+    font-weight: 500;
+    border-bottom-color: currentColor;
+}
+
+/* on a computer: the numbers that choose it */
+.keys-octaves {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9ch;
+}
+
+.keys-octaves span { margin-right: 0.6ch; opacity: 0.5; }
+
+/* the slider and the "beats" word are for touch, where there are no number keys or shift */
+.keys-mode,
+.keys-slide { display: none; }
+
+/* on a phone or tablet: full width, no letters, a slider for the octave */
 @media (hover: none) and (pointer: coarse) {
     :root { --keys: clamp(112px, 21vh, 156px); }
 
@@ -282,43 +314,67 @@ body {
         transform: none;
     }
 
-    .keys-row.is-lower,
+    .key-cap,
     .key-edge,
-    .key-cap { display: none; }
+    .keys-octaves { display: none; }
 
-    .key {
-        padding-bottom: 9px;
-        font-size: 10px;
+    .key { padding-bottom: 9px; }
+
+    .keys-bar {
+        left: 0;
+        bottom: calc(var(--keys) + env(safe-area-inset-bottom, 0px) + 10px);
+        justify-content: space-between;
+        width: 100%;
+        padding: 0 calc(var(--edge) + 40px) 0 var(--edge);   /* room for the "?" on the right */
+        transform: none;
     }
 
-    .key-white {
-        border-bottom: 0;
-        border-radius: 7px 7px 0 0;
+    .keys-mode { display: block; }
+
+    .keys-slide {
+        display: flex;
+        align-items: center;
+        gap: 1.4ch;
+        opacity: 0.8;
     }
 
-    .key-black { font-size: 8.5px; }
-
-    .keys-mode {
-        display: block;
-        position: fixed;
-        left: var(--edge);
-        bottom: calc(var(--keys) + env(safe-area-inset-bottom, 0px) + 12px);
-        z-index: 4;
+    .keys-slide input {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 132px;
+        height: 28px;
         margin: 0;
-        padding: 4px 0;
-        border: 0;
-        background: none;
-        color: inherit;
-        font: inherit;
-        letter-spacing: inherit;
-        text-transform: inherit;
-        opacity: 0.55;
+        background: transparent;
+        touch-action: pan-x;
     }
 
-    .keys-mode[aria-pressed="true"] {
-        opacity: 1;
-        font-weight: 500;
-        border-bottom: 1px dashed currentColor;
+    /* a pen line and an ivory bead on it */
+    .keys-slide input::-webkit-slider-runnable-track {
+        height: 1px;
+        background: repeating-linear-gradient(90deg, rgba(60, 58, 57, 0.55) 0 4px, transparent 4px 7px);
+    }
+
+    .keys-slide input::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        margin-top: -9px;
+        border: 1px solid rgba(60, 58, 57, 0.5);
+        border-radius: 50%;
+        background: #fdfaf4;
+    }
+
+    .keys-slide input::-moz-range-track {
+        height: 1px;
+        background: rgba(60, 58, 57, 0.45);
+    }
+
+    .keys-slide input::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border: 1px solid rgba(60, 58, 57, 0.5);
+        border-radius: 50%;
+        background: #fdfaf4;
     }
 }
 
@@ -400,38 +456,6 @@ body {
     .help dl > .help-touch { display: grid; }
 }
 
-/* the key map: four rows, staggered the way the keys are */
-.keymap-row {
-    display: flex;
-    margin-left: calc(var(--off) * var(--kw));
-}
-
-.keymap-row:nth-child(3) { margin-top: 12px; }
-
-.keymap-key {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: var(--kw);
-    padding: 2px 0 4px;
-    line-height: 1.5;
-}
-
-.keymap-key b {
-    font-weight: 400;
-    opacity: 0.5;
-}
-
-.keymap-key i {
-    min-width: 3.1ch;
-    border-radius: 999px;
-    font-style: normal;
-    font-size: 11px;
-    text-align: center;
-}
-
-.keymap-key.is-rest i { opacity: 0.4; }
-
 .sr-only {
     position: absolute;
     width: 1px;
@@ -451,10 +475,10 @@ body {
 
 /* with the keyboard along the bottom, the hint and the "?" sit above it
    (last in the file, so it wins over their own rules above) */
-.hint { bottom: calc(var(--keys) + 34px); }
-.help-btn { bottom: calc(var(--keys) + 12px); }
+.hint { bottom: calc(var(--keys) + 52px); }
+.help-btn { bottom: calc(var(--keys) + 10px); }
 
 @media (hover: none) and (pointer: coarse) {
-    .hint { bottom: calc(var(--keys) + 64px); }
+    .hint { bottom: calc(var(--keys) + 70px); }
     .help-btn { bottom: calc(var(--keys) + env(safe-area-inset-bottom, 0px) + 10px); }
 }
