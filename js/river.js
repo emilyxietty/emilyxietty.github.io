@@ -444,7 +444,7 @@
     if (LINES.length > 1 && i === lastLine) i = (i + 1) % LINES.length;
     lastLine = i;
     said = { text: LINES[i], t: clock, rows: null, B: 0 };
-    nextLine = clock + 22 + Math.random() * 16;
+    nextLine = clock + 11 + Math.random() * 8;
   }
 
   function drawSaid(top) {
