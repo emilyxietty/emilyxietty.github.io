@@ -836,11 +836,14 @@
      WebGL shader, the same one the pond uses (js/pond.js): a slow swell that
      lightens the slopes facing the sun and darkens the others, and a net of
      sunlight that shifts and reforms, brighter where the water is ruffled.
+     Clouds of deeper and paler water drift through it, and every note sends
+     a wave rolling out from where it landed.
      It only adds light and shade; the notes are painted underneath as before. */
   var LIGHT = [
     'precision highp float;',
     'uniform vec3 res;',                              /* css width, css height, device px per css px */
     'uniform float t;',
+    'uniform vec4 rings[12];',                        /* a wave from each recent note: x, y, radius, strength */
     'vec2 grad(vec2 i) {',
     '  vec3 p = fract(vec3(i.xyx) * vec3(0.1031, 0.1030, 0.0973));',
     '  p += dot(p, p.yzx + 33.33);',
@@ -855,8 +858,8 @@
     'float height(vec2 p, vec2 w) {',
     '  vec2 a = vec2(dot(p, vec2(0.34, 0.94)), dot(p, vec2(0.94, -0.34))) + w;',
     '  vec2 b = vec2(dot(p, vec2(-0.5, 0.87)), dot(p, vec2(0.87, 0.5))) + w * 0.6;',
-    '  return noise(vec2(a.x / 120.0 - t * 0.12, a.y / 230.0 + t * 0.03))',
-    '       + 0.45 * noise(vec2(b.x / 52.0 - t * 0.2, b.y / 104.0 - t * 0.04) + 31.7);',
+    '  return noise(vec2(a.x / 120.0 - t * 0.2, a.y / 230.0 + t * 0.05))',
+    '       + 0.45 * noise(vec2(b.x / 52.0 - t * 0.34, b.y / 104.0 - t * 0.07) + 31.7);',
     '}',
     'float web(vec2 p, float s) {',
     '  vec2 q = mod(p, 6.2831853) - 250.0, i = q;',
@@ -871,14 +874,25 @@
     '}',
     'void main() {',
     '  vec2 p = vec2(gl_FragCoord.x, res.y * res.z - gl_FragCoord.y) / res.z;',
-    '  vec2 w = 46.0 * vec2(noise(p / 430.0 + vec2(0.0, t * 0.04)), noise(p / 430.0 + vec2(5.2, -t * 0.033)));',
+    '  vec2 w = 60.0 * vec2(noise(p / 430.0 + vec2(0.0, t * 0.07)), noise(p / 430.0 + vec2(5.2, -t * 0.06)));',
     '  float h = height(p, w);',
     '  vec2 g = (vec2(height(p + vec2(2.0, 0.0), w), height(p + vec2(0.0, 2.0), w)) - h) * 25.0;',
-    '  float ruffle = 0.35 + 0.65 * smoothstep(-0.25, 0.3, noise(p / 380.0 + vec2(t * 0.03, 3.7)));',
-    '  float net = (web((p + w * 1.4 + g * 9.0) * vec2(0.019, 0.025), t * 0.3 + 23.0) - 0.2) * ruffle * 0.15;',
-    '  float shade = dot(g, vec2(0.7, -0.7)) * 0.03 + net;',           /* lighter above zero, deeper below */
-    '  float a = clamp(abs(shade), 0.0, 0.5);',
-    '  vec3 tint = shade > 0.0 ? vec3(1.0, 0.985, 0.93) : vec3(0.36, 0.56, 0.58);',
+    /* the waves the notes make: a crest and a trough rolling outward */
+    '  float wave = 0.0;',
+    '  for (int n = 0; n < 12; n++) {',
+    '    vec4 o = rings[n];',
+    '    if (o.w <= 0.0) continue;',
+    '    float s = (length(p - o.xy) - o.z) / (10.0 + o.z * 0.1);',
+    '    wave += sin(s * 2.0) * exp(-s * s * 0.45) * o.w;',
+    '  }',
+    '  float ruffle = 0.4 + 0.6 * smoothstep(-0.25, 0.3, noise(p / 380.0 + vec2(t * 0.05, 3.7)));',
+    '  float net = (web((p + w * 1.4 + g * 9.0) * vec2(0.019, 0.025), t * 0.42 + 23.0) - 0.2) * ruffle * 0.24;',
+    /* slow clouds of deeper and paler water, carried along and turning over */
+    '  vec2 c = p / 340.0 + w / 300.0;',
+    '  float cloud = noise(c + vec2(t * 0.05, -t * 0.035)) + 0.5 * noise(c * 2.1 + vec2(-t * 0.07, t * 0.05) + 9.0);',
+    '  float shade = dot(g, vec2(0.7, -0.7)) * 0.06 + net + cloud * 0.13 + wave * 0.16;',   /* lighter above zero, deeper below */
+    '  float a = clamp(abs(shade), 0.0, 0.55);',
+    '  vec3 tint = shade > 0.0 ? vec3(1.0, 0.985, 0.93) : vec3(0.30, 0.52, 0.56);',
     '  gl_FragColor = vec4(tint * a, a);',
     '}'
   ].join('\n');
@@ -911,6 +925,7 @@
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       U.res = gl.getUniformLocation(prog, 'res');
       U.t = gl.getUniformLocation(prog, 't');
+      U.rings = gl.getUniformLocation(prog, 'rings');
       gl.clearColor(0, 0, 0, 0);
       return true;
     }
@@ -932,9 +947,22 @@
       gl.viewport(0, 0, c.width, c.height);
       gl.uniform3f(U.res, w, c.height / px, px);
     }
+    var rings = new Float32Array(48);
     function paint() {
+      var n = 0, i, m, age, t = now();
       if (ok) {
-        gl.uniform1f(U.t, still ? 0 : now() - began);
+        /* the newest notes each send out a wave that widens and dies in three seconds */
+        for (i = marks.length - 1; i >= 0 && n < 12 && !still; i--) {
+          m = marks[i]; age = t - m.born;
+          if (age > 3) continue;
+          rings[n * 4] = m.x; rings[n * 4 + 1] = m.y;
+          rings[n * 4 + 2] = 16 + 150 * age;
+          rings[n * 4 + 3] = Math.pow(1 - age / 3, 1.5) * Math.min(1, age / 0.08) * (m.big || 1);
+          n++;
+        }
+        for (; n < 12; n++) rings[n * 4 + 3] = 0;
+        gl.uniform4fv(U.rings, rings);
+        gl.uniform1f(U.t, still ? 0 : t - began);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
