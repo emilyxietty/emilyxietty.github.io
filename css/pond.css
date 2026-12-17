@@ -176,21 +176,35 @@ body {
 .pond-wait .socials,
 .is-leaving .socials { opacity: 0; }
 
-/* phones: only the word, until it is tapped */
+/* phones: only the word, until it is tapped. Both the word and the open
+   list lie on a soft patch of pale paper, so they read over a koi or a pad. */
 @media (max-width: 640px) {
-    .pond-on .socials-toggle { display: block; }
+    .pond-on .socials-toggle {
+        display: block;
+        border-radius: 12px;
+        background: rgba(238, 244, 240, 0.82);
+        box-shadow: 0 0 10px 6px rgba(238, 244, 240, 0.82);
+        opacity: 0.8;
+    }
 
     .pond-on .social-links {
         display: none;
         flex-direction: column;
         align-items: center;
         gap: 2px;
-        padding-bottom: 4px;
+        margin-bottom: 14px;
+        padding: 6px 12px;
+        border-radius: 12px;
+        background: rgba(238, 244, 240, 0.92);
+        box-shadow: 0 0 14px 8px rgba(238, 244, 240, 0.92);
     }
 
     .pond-on .socials.is-open .social-links { display: flex; }
 
-    .pond-on .social-links a { padding: 3px 10px; }
+    .pond-on .social-links a {
+        padding: 3px 10px;
+        opacity: 0.8;
+    }
 }
 
 /* ─── the lily pads are the links ────────────────────────────────── */
