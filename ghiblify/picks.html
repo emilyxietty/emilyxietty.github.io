@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Ghiblify demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+
+    <!-- The demo as pages/ghiblify.html shows it: the real extension in
+         ./demo/, untouched (that folder is replaced whenever the demo is
+         updated), with its backgrounds narrowed to a chosen few. Everything
+         below loads from ./demo/ through this base. -->
+    <base href="./demo/">
+    <link rel="icon" type="image/png" href="icon48.png" />
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background-color: #1f2620;
+            background-size: cover;
+            background-position: center;
+        }
+
+        #root {
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+
+    <script>
+        // The app asks for background.json, its list of every background by
+        // film. This answers with the same file, keeping only the pictures
+        // named in PICKS (by film title, then file name). To change what the
+        // demo shows, edit PICKS; names come from ghiblify/backgrounds/.
+        (function () {
+            var PICKS = {
+                'spirited away': [
+                    'no-face-bridge.webp', 'bathhouse-lights.webp', 'sea-train.webp', 'train-window-sea.webp',
+                    'soot-sprites-konpeito.webp', 'kamaji-boiler-room.webp', 'spirit-food-stall.webp'
+                ],
+                "howl's moving castle": [
+                    'flying-castle.webp', 'calcifer.webp', 'hearth.webp', 'falling-stars.webp',
+                    'howls-bedroom.webp', 'sunset-grass.webp', 'calcifer-valley.webp'
+                ],
+                'ponyo': [
+                    'bubble-afloat.webp', 'moonlit-sea.webp', 'flooded-house.webp', 'harbour.webp', 'sosuke-shore.webp'
+                ],
+                "kiki's delivery service": [
+                    'night-flight.webp', 'jiji-mug-shelf.webp', 'breakfast-steam.webp', 'cottage-garden.webp',
+                    'rainy-window.webp', 'cabin-lantern.webp', 'jiji-lily-kittens.webp'
+                ]
+            };
+
+            var real = window.fetch;
+            function narrow(all) {
+                var sources = (all.sources || []).map(function (film) {
+                    var want = PICKS[film.title];
+                    if (!want) return null;
+                    function keep(list) {
+                        return (list || []).filter(function (link) { return want.indexOf(String(link).split('/').pop()) >= 0; });
+                    }
+                    return { title: film.title, links: keep(film.links), animated: keep(film.animated) };
+                }).filter(function (film) { return film && (film.links.length || film.animated.length); });
+                if (!sources.length) return all;          // none of the names matched: show everything rather than nothing
+                var first = sources[0];
+                return { default: { link: first.animated[0] || first.links[0], source: first.title }, added: {}, sources: sources };
+            }
+            window.fetch = function (input) {
+                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                if (!/\/background\.json(\?|$)/.test(url)) return real.apply(this, arguments);
+                return real.apply(this, arguments).then(function (res) {
+                    return res.json().then(function (all) {
+                        return new Response(JSON.stringify(narrow(all)), { headers: { 'Content-Type': 'application/json' } });
+                    });
+                });
+            };
+        })();
+    </script>
+
+    <script type="module" crossorigin src="./index.js"></script>
+    <link rel="stylesheet" crossorigin href="./index.css">
+</head>
+
+<body>
+    <div id="root"></div>
+</body>
+
+</html>

@@ -12,10 +12,13 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
+
+  <link rel="stylesheet" href="../css/header.css?v=1">
 
   <!--
-    One thing on the page: the extension (ghiblify/demo/) running in a small
+    One thing on the page: the extension (ghiblify/picks.html, which is
+    ghiblify/demo/ with a chosen set of backgrounds) running in a small
     window that sits in the middle of the water. A name that leads back to
     the pond, small links to the other pages, one line of caption, a link
     to the Web Store and one to GitHub. Nothing else.
@@ -64,27 +67,6 @@
       outline: 1px dashed rgba(60, 58, 57, 0.55);
       outline-offset: 6px;
     }
-
-    /* the way back to the pond */
-    .home {
-      position: absolute;
-      top: var(--gutter);
-      left: var(--gutter);
-      font-weight: 500;
-    }
-
-    /* and the other pages */
-    .pages {
-      position: absolute;
-      top: var(--gutter);
-      right: var(--gutter);
-      display: flex;
-      gap: 2.5ch;
-    }
-
-    .pages a { opacity: 0.7; }
-    .pages a:hover,
-    .pages a:focus-visible { opacity: 1; }
 
     /* ─── the window ──────────────────────────────────────────── */
     .tab {
@@ -169,18 +151,21 @@
 
 <body>
 
-  <a class="home" href="../index.html">emily xie</a>
-
-  <nav class="pages" aria-label="pages">
-    <a href="./resume.html">resume</a>
-    <a href="./piano-art.html">play the piano</a>
-  </nav>
+    <!-- the same on every inner page: css/header.css -->
+    <header class="site-head">
+        <a class="site-name" href="../index.html">emily xie</a>
+        <nav class="site-nav" aria-label="pages">
+            <a href="./resume.html">resume</a>
+            <a href="./ghiblify.html" aria-current="page">ghiblify</a>
+            <a href="./piano-art.html">make music</a>
+        </nav>
+    </header>
 
   <figure class="tab">
     <div class="tab-window" data-window>
       <iframe class="tab-frame"
               data-frame
-              src="../ghiblify/demo/index.html"
+              src="../ghiblify/picks.html"
               title="Ghiblify, running live"
               allow="clipboard-write"
               referrerpolicy="no-referrer-when-downgrade"></iframe>
