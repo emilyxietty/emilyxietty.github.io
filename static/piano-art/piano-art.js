@@ -1088,6 +1088,9 @@
     var AC = win.AudioContext || win.webkitAudioContext;
     if (!AC) return null;
     try { ac = new AC(); } catch (e) { return null; }
+    /* an iPhone with its ringer switched to silent mutes web audio unless the
+       page says it is playing music */
+    try { if (win.navigator.audioSession) win.navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
 
     var out = ac.createDynamicsCompressor();
     out.threshold.value = -20;
@@ -1134,6 +1137,18 @@
     if (ac.state === 'suspended') ac.resume();
     return ac;
   }
+
+  /* Phones only let sound begin from a finished tap, not from the finger
+     going down (which is when a note is played), so the first tap would
+     otherwise wake nothing and every note after it would be silent. Wake the
+     sound again on each lift, click and key: a phone also puts it back to
+     sleep when the page has been in the background. */
+  function wake() {
+    if (audio() && ac.state !== 'running') ac.resume();
+  }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (type) {
+    win.addEventListener(type, wake, true);
+  });
 
   /* a note sits left or right in the room, where its mark is on the page */
   function out(node, pan, to) {
@@ -1303,9 +1318,9 @@
 
   /* ─── playing ──────────────────────────────────────────────────── */
 
-  /* `beats`: play the key as percussion instead of as a note */
+  /* `beats`: play the key as percussion instead of as a note (true, or the beat itself) */
   function note(key, x, y, beats) {
-    var beat = beats ? beatOf(key) : null;
+    var beat = beats === true ? beatOf(key) : beats || null;
     resize();                                   // no-op unless the size changed unnoticed
     var pan = clamp((x / W - 0.5) * 1.4, -0.7, 0.7);
     if (beat) drum(beat.drum, key.midi, pan);
@@ -1468,11 +1483,153 @@
     canvas.addEventListener('pointerdown', function () { setHelp(false); });
   }
 
+  /* ─── the keyboard along the bottom ────────────────────────────── */
+
+  /* A piano keyboard lies along the bottom of the page. On a computer it is
+     both manuals end to end, the octave below middle C and then the ten notes
+     above it, and each key carries the letter or number that plays it; typing
+     lights the key up, and it can be clicked. On a phone or tablet it is the
+     upper ten notes only, large enough for fingers, which can slide along it;
+     there the word "beats" turns the keys into the drum kit, since there is
+     no shift to hold. piano-art.css lays out both. */
+  function buildKeys() {
+    var touch = win.matchMedia && win.matchMedia('(hover: none) and (pointer: coarse)');
+    var WHITE_KIT = ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh', 'clap', 'rim', 'crash'];
+    var BLACK_KIT = ['shaker', 'bell', 'wood', 'congalow', 'congahigh', 'tamb', 'rim'];
+    var SHORT = { snare: 'snr', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom', crash: 'crsh', shaker: 'shk', congalow: 'cga', congahigh: 'cga' };
+    var box = doc.createElement('div'), mode = doc.createElement('button');
+    var beats = false, down = {}, all = [], byMidi = {}, whites = [], i, r, row, key, el, n, upper = 0, blacks = 0;
+
+    function make(cls, key, low) {
+      var cap = doc.createElement('span'), name = doc.createElement('span');
+      el = doc.createElement('div');
+      el.className = 'key ' + cls + (low ? ' key-low' : '');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', key.name + ' (' + key.ch + ')');
+      cap.className = 'key-cap';
+      cap.textContent = key.ch;                      // the computer key that plays it
+      name.className = 'key-name';
+      el.appendChild(cap);
+      el.appendChild(name);
+      el.pianoKey = key;
+      box.appendChild(el);
+      all.push(el);
+      byMidi[key.midi] = el;
+      return el;
+    }
+    /* which drum a key is: by the typing layout, or on a touch screen (ten
+       keys only) straight along the keyboard */
+    function beatFor(e) {
+      var d = e.touchDrum;
+      return touch && touch.matches ? { drum: d, label: LABEL[d], size: WEIGHT[d] || 1 } : beatOf(e.pianoKey);
+    }
+    function label() {
+      all.forEach(function (e) {
+        var b = beats ? beatFor(e) : null;
+        e.lastChild.textContent = !b ? e.pianoKey.name : b.drum === 'mallet' ? e.pianoKey.name : SHORT[b.drum] || b.drum;
+      });
+    }
+    function setBeats(on) {
+      if (on === beats) return;
+      beats = on;
+      mode.setAttribute('aria-pressed', on ? 'true' : 'false');
+      box.classList.toggle('is-beats', on);
+      label();
+    }
+
+    box.className = 'keys';
+    box.setAttribute('aria-label', 'piano keys');
+
+    /* the white keys: the lower manual (z to m), then the upper (q to p) */
+    [3, 1].forEach(function (r) {
+      row = LAYOUT[r][0];
+      for (i = 0; i < row.length; i++) {
+        key = byCode['Key' + row.charAt(i).toUpperCase()];
+        el = make('key-white', key, r === 3);
+        if (r === 1) el.touchDrum = WHITE_KIT[upper++ % WHITE_KIT.length];
+        whites.push(key.midi);
+      }
+    });
+    n = whites.length;
+    /* the black keys sit on the joins: each one just below the white note a semitone above it */
+    [2, 0].forEach(function (r) {
+      row = LAYOUT[r][0];
+      for (i = 0; i < row.length; i++) {
+        key = byCode[(r === 0 ? 'Digit' : 'Key') + row.charAt(i).toUpperCase()];
+        var at = key && key.midi != null ? whites.indexOf(key.midi + 1) : -1;
+        /* off the end; or a note both manuals can play, which is labelled by the manual it lies in */
+        if (at < 1 || byMidi[key.midi] || (r === 2) !== (at < 7)) continue;
+        el = make('key-black', key, at < 7);
+        el.style.setProperty('--full', at / n * 100 + '%');
+        el.style.setProperty('--short', (at - 7) / (n - 7) * 100 + '%');
+        if (at > 7) el.touchDrum = BLACK_KIT[blacks++ % BLACK_KIT.length];
+      }
+    });
+    label();
+
+    mode.type = 'button';
+    mode.className = 'keys-mode';
+    mode.textContent = 'beats';
+    mode.setAttribute('aria-pressed', 'false');
+    mode.addEventListener('click', function () { setBeats(!beats); });
+
+    function keyAtPoint(e) {
+      var hit = doc.elementFromPoint(e.clientX, e.clientY);
+      return hit && hit.closest ? hit.closest('.key') : null;
+    }
+    function press(id, target, e) {
+      var was = down[id], key, p;
+      if (was === target) return;
+      if (was) was.classList.remove('is-down');
+      down[id] = target;
+      if (!target) return;
+      target.classList.add('is-down');
+      key = target.pianoKey;
+      p = apart(homeOf(key), key);
+      /* with a mouse, shift (or caps lock) makes it a beat, as it does when typing */
+      if (!(touch && touch.matches)) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      note(key, p[0], p[1], beats ? beatFor(target) : false);
+    }
+    box.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+      press(e.pointerId, keyAtPoint(e), e);
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (down.hasOwnProperty(e.pointerId)) press(e.pointerId, keyAtPoint(e), e);
+    });
+    function lift(e) {
+      if (down[e.pointerId]) down[e.pointerId].classList.remove('is-down');
+      delete down[e.pointerId];
+    }
+    box.addEventListener('pointerup', lift);
+    box.addEventListener('pointercancel', lift);
+
+    /* typing lights the key it plays, and holding shift shows the drums */
+    function typed(e, on) {
+      var key = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = key && key.midi != null ? byMidi[key.midi] : null;
+      if (!(touch && touch.matches)) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      if (el && !e.metaKey && !e.ctrlKey && !e.altKey) el.classList.toggle('is-down', on);
+    }
+    win.addEventListener('keydown', function (e) { typed(e, true); });
+    win.addEventListener('keyup', function (e) { typed(e, false); });
+    win.addEventListener('blur', function () {
+      all.forEach(function (e) { e.classList.remove('is-down'); });
+      if (!(touch && touch.matches)) setBeats(false);
+    });
+    if (touch && touch.addEventListener) touch.addEventListener('change', label);
+
+    doc.body.appendChild(box);
+    doc.body.appendChild(mode);
+  }
+
   /* ─── start ────────────────────────────────────────────────────── */
 
   function start() {
     paintGrain();
     if (!startWater()) paintShimmer();
+    buildKeys();
     resize();
     win.addEventListener('resize', resize);
     /* the koi and lilies carry pen work: repaint them once the pen's font is in */
