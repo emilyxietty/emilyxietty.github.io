@@ -1,114 +1,40 @@
 <!DOCTYPE html>
-<html lang="en" data-root=".">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Who's watching? · Emily Xie</title>
+    <title>emily xie</title>
+    <meta name="description" content="Emily Xie, software engineer in Seattle. A small koi pond on the internet.">
+    <meta name="theme-color" content="#d6e5df">
 
     <link rel="shortcut icon" href="./images/soot_48.png" type="image/x-icon">
-    <link rel="stylesheet" href="./css/style.css?v=35">
-    <link rel="stylesheet" href="./css/netflix.css?v=8">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@500;700&family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap">
-
-    <!-- Returning visitor with a remembered profile: skip the picker.
-         Runs before paint so there's no flash. ?switch=1 forces the picker. -->
-    <script>
-        (function () {
-            if (/[?&]switch=1/.test(location.search)) return;
-            try {
-                var id = localStorage.getItem('ex.profile');
-                var landing = {
-                    'stalker': './pages/home.html',
-                    'ghibli-lover': './pages/ghiblify.html',
-                    'gojo-satoru': './pages/home.html',
-                    'potential-employer': './pages/resume.html',
-                    'other': './pages/home.html'
-                }[id];
-                if (landing) location.replace(landing);
-            } catch (e) { }
-        })();
-    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap">
+    <link rel="stylesheet" href="./css/pond.css?v=4">
 </head>
 
-<body class="is-nf is-picker">
+<body>
 
-    <div class="doodles" aria-hidden="true">
-        <span class="doodle doodle--cloud" style="top:  6%; left:  6%; width: 150px;"></span>
-        <span class="doodle doodle--cloud" style="top:  3%; left: 78%; width: 170px;"></span>
-        <span class="doodle doodle--cloud" style="top: 80%; left: 12%; width: 130px;"></span>
-        <span class="doodle doodle--cloud" style="top: 84%; left: 72%; width: 160px;"></span>
-        <span class="doodle doodle--star"  style="top: 18%; left: 22%;"></span>
-        <span class="doodle doodle--star"  style="top: 14%; left: 64%; width: 18px;"></span>
-        <span class="doodle doodle--squiggle" style="top: 74%; left: 40%;"></span>
-        <span class="doodle doodle--squiggle" style="top: 22%; left: 88%;"></span>
-    </div>
+    <!-- the water, the fish, the lily pads, the paper grain: all painted by js/pond.js -->
+    <canvas id="water" aria-hidden="true"></canvas>
+    <canvas id="pond" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
 
-    <a class="nf-logo" href="./index.html?switch=1">
-        EMILYXIE
-    </a>
+    <header class="intro">
+        <h1>emily xie</h1>
+    </header>
 
-    <main class="picker" id="picker">
-        <h1 class="picker-title">Who's watching?</h1>
-        <p class="picker-sub">Pick a profile</p>
+    <!-- one lily pad per page; the script lets each link ride on its pad -->
+    <nav class="pads" aria-label="pages">
+        <a class="pad-link" href="./pages/resume.html">resume</a>
+        <a class="pad-link" href="./pages/ghiblify.html">ghiblify</a>
+        <a class="pad-link" href="./pages/piano-art.html">play the piano</a>
+    </nav>
 
-        <div class="profile-grid" id="profile-grid" role="list"></div>
-
-        <p class="picker-foot">
-            <a href="./pages/home.html">Browse everything</a>
-        </p>
-    </main>
-
-    <script src="./js/profile.js?v=6"></script>
-    <script>
-        (function () {
-            var P = window.EXProfile;
-            var grid = document.getElementById('profile-grid');
-            var picker = document.getElementById('picker');
-            var current = P.get();
-
-            P.ORDER.forEach(function (id) {
-                var p = P.PROFILES[id];
-                var btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'profile' + (id === current ? ' is-current' : '');
-                btn.setAttribute('role', 'listitem');
-                btn.setAttribute('data-profile', id);
-
-                var art = document.createElement('div');
-                art.className = 'profile-art profile-art--' + p.tint;
-                if (p.image) {
-                    var img = document.createElement('img');
-                    img.src = p.image;
-                    img.alt = '';
-                    img.loading = 'eager';
-                    if (p.fit === 'contain') art.classList.add('profile-art--contain');
-                    art.appendChild(img);
-                } else {
-                    art.textContent = p.emoji;
-                }
-
-                var name = document.createElement('div');
-                name.className = 'profile-name';
-                name.innerHTML = '<span class="emoji">' + p.emoji + '</span>' + p.label;
-
-                btn.appendChild(art);
-                btn.appendChild(name);
-                btn.addEventListener('click', function () { choose(id); });
-                grid.appendChild(btn);
-            });
-
-            function choose(id) {
-                P.set(id);
-                picker.classList.add('is-leaving');
-                setTimeout(function () { location.href = P.landingFor(id); }, 420);
-            }
-        })();
-    </script>
+    <script src="./js/pond.js?v=15"></script>
 </body>
 
 </html>
