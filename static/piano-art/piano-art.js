@@ -1717,21 +1717,69 @@
     /* an ocarina is nearly a pure tone: the note itself and only a breath of the two above it */
     reed = ac.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, 0.07, 0.13, 0.025, 0.02]));
 
+    ac.onstatechange = flush;
     if (ac.state === 'suspended') ac.resume();
     return ac;
   }
 
   /* Phones only let sound begin from a finished tap, not from the finger
-     going down (which is when a note is played), so the first tap would
-     otherwise wake nothing and every note after it would be silent. Wake the
-     sound again on each lift, click and key: a phone also puts it back to
-     sleep when the page has been in the background. */
-  function wake() {
-    if (audio() && ac.state !== 'running') ac.resume();
+     going down (which is when a note is played). So the sound is woken on
+     every lift, click and key: it is asked to resume, and a moment of
+     silence is played, which some phones need before they will let anything
+     through. A phone also puts the sound back to sleep when the page has
+     been in the background, or a call came in, so this is done every time
+     and not only once.
+
+     A note asked for while the sound is still asleep is not lost: it waits
+     (`waiting`), and is played the moment the sound wakes, if that is soon. */
+  var waiting = [];
+
+  function flush() {
+    var list = waiting, t = Date.now();
+    if (!ac || ac.state !== 'running') return;
+    waiting = [];
+    list.forEach(function (w) { if (t - w.at < 1500) w.run(); });
   }
-  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (type) {
+
+  /* true if the sound is awake; otherwise `run` is kept for when it is */
+  function awake(run) {
+    if (ac.state === 'running') return true;
+    waiting.push({ at: Date.now(), run: run });
+    if (waiting.length > 12) waiting.shift();
+    return false;
+  }
+
+  function wake() {
+    var src, p;
+    if (!audio()) return;
+    try {
+      src = ac.createBufferSource();
+      src.buffer = ac.createBuffer(1, 1, 22050);
+      src.connect(ac.destination);
+      src.start(0);
+    } catch (e) { /* nothing to be done */ }
+    if (ac.state !== 'running') {
+      try { p = ac.resume(); } catch (e) { p = null; }
+      if (p && p.then) p.then(flush, function () {});
+    } else flush();
+  }
+  ['pointerup', 'touchend', 'mouseup', 'click', 'keydown'].forEach(function (type) {
     win.addEventListener(type, wake, true);
   });
+  doc.addEventListener('visibilitychange', function () { if (doc.hidden) waiting = []; });
+
+  /* A phone must not zoom this page: everything on it is fixed in place, so
+     there would be no way to pinch back out. piano-art.css asks for that
+     (touch-action); this is for the phones that do not listen. A second tap
+     straight after a first, anywhere but on a control, is not allowed to
+     zoom, and neither is a pinch. */
+  var tapped = 0;
+  doc.addEventListener('touchend', function (e) {
+    var t = Date.now(), on = e.target && e.target.closest ? e.target.closest('button, a, input, label') : null;
+    if (t - tapped < 350 && !on && e.cancelable) e.preventDefault();
+    tapped = t;
+  }, { passive: false });
+  doc.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   /* a note sits left or right in the room, where its mark is on the page */
   function out(node, pan, to) {
@@ -1746,7 +1794,7 @@
   }
 
   function play(midi, pan) {
-    if (!audio()) return;
+    if (!audio() || !awake(function () { play(midi, pan); })) return;
     var t = ac.currentTime;
     var f = 440 * Math.pow(2, (midi - 69) / 12);
     var u = clamp((midi - 42) / 45, 0, 1);           // 0 low, 1 high
@@ -1791,6 +1839,12 @@
 
   function blow(midi, pan) {
     if (!audio()) return null;
+    if (ac.state !== 'running') {
+      /* asleep: the note is blown when the sound wakes, and let go at once if its key already has been */
+      var late = { stop: function () { late.over = true; hush(late.voice); } };
+      awake(function () { late.voice = blow(midi, pan); if (late.over) hush(late.voice); });
+      return late;
+    }
     var t = ac.currentTime;
     var f = 440 * Math.pow(2, (midi - 69) / 12);
     var u = clamp((midi - 48) / 48, 0, 1);           // 0 low, 1 high
@@ -1923,7 +1977,7 @@
   }
 
   function drum(name, midi, pan) {
-    if (!audio()) return;
+    if (!audio() || !awake(function () { drum(name, midi, pan); })) return;
     var t = ac.currentTime, f, b;
     function tom(hz) { strike(tone('sine', t, 0.5, hz * 1.7, hz, 0.09), pan, t, 0.75, 0.003, 0.32); }
     function conga(hz) { strike(tone('sine', t, 0.3, hz * 1.25, hz, 0.03), pan, t, 0.6, 0.002, 0.2); }

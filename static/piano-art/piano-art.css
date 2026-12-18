@@ -19,6 +19,9 @@ html,
 body {
     height: 100%;
     margin: 0;
+    /* an instrument, not a page to read: a double tap must not zoom it (nothing
+       here could zoom it back out) */
+    touch-action: manipulation;
 }
 
 body {
