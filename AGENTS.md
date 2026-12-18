@@ -60,7 +60,10 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   - `music.html` (`static/piano-art/`): a piano that paints; every key
     is a note and a watercolour mark. Its links read "make music". The
     keys sound as a piano, a drum kit ("beats") or an ocarina: z, x and c,
-    or the three words beside the octaves.
+    or the three words beside the octaves. With the ocarina the keyboard
+    becomes a painted blue ocarina (`paintOcarina`), lily pads float on
+    the water (`rafts`), and notes are fairies and frogs that make for
+    them instead of koi and pads.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the

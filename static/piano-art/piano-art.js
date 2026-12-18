@@ -8,7 +8,9 @@
  * above them (w e, t y u, o p), as a piano's black keys sit above the white.
  * The number keys 1 to 7 choose the octave; 4 puts middle C under a. The
  * keys can sound three ways: z makes them a piano, x a drum kit (beats), and
- * c an ocarina, whose notes sing for as long as a key is held. Holding shift
+ * c an ocarina, whose notes sing for as long as a key is held. With the
+ * ocarina the keyboard becomes an ocarina, lily pads float on the water,
+ * and the notes are fairies and frogs that make for them. Holding shift
  * also turns them into the drum kit for as long as it is held, and caps lock
  * keeps it that way.
  * While the mouse is moving, typed notes land (and sound) where it is.
@@ -32,6 +34,14 @@
   var canvas = doc.getElementById('paper');
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext('2d');
+  /* Two sheets. `canvas` is the water: what is in it or on its floor, with
+     the moving light laid over it (`startWater`). `air` lies over that light
+     and holds what floats on the water or flies above it: the ocarina's lily
+     pads, its fairies and its frogs. The drawing below is done through
+     `ctx`, which is pointed at one sheet or the other. */
+  var water = ctx, air = doc.createElement('canvas'), sky = air.getContext('2d'), aired = false;
+  air.className = 'paper-air';
+  air.setAttribute('aria-hidden', 'true');
   var hint = doc.getElementById('hint');
   var grain = doc.querySelector('.grain');
 
@@ -82,6 +92,7 @@
     if (m === mode) return;
     mode = m;
     if (onMode) onMode();
+    kick();                // the ocarina's lily pads come and go
   }
   var MAX_MARKS = 70;
 
@@ -137,6 +148,23 @@
   function easeOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
   function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+  function sq(v) { return v * v; }
+  /* noise, for paint that does not lie evenly (the ocarina) */
+  function hash(x, y) {
+    var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
+  function vnoise(x, y) {
+    var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    var a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y) {
+    var s = 0, a = 0.5, i;
+    for (i = 0; i < 4; i++) { s += a * vnoise(x, y); x = x * 2.03 + 17.1; y = y * 2.03 + 9.2; a *= 0.5; }
+    return s / 0.9375;
+  }
 
   /* in over `inT` seconds, hold, then out over the last `outFrac` of the life */
   function fade(t, life, inT, outFrac) {
@@ -602,9 +630,10 @@
   };
   var LILY_R = 44;
 
-  function makeLily() {
+  /* `bold`: with larger pen marks, for a lily that will be drawn small */
+  function makeLily(bold) {
     var r = LILY_R, sh = sheet(r * 1.25), x = sh.g, seed = rnd(0, 10);
-    var rings = [[10, 1, 0.21, 0.14], [8, 0.68, 0.18, 0.08]], fs = 8.5;
+    var rings = [[10, 1, 0.21, 0.14], [8, 0.68, 0.18, 0.08]], fs = bold === true ? 14 : 8.5;
     var n, i, k, s, len, wid, base, turn, tone, pts, px, py, g;
     function hash(a, b) { var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }
     function mark(ch, mx, my, th, a) {
@@ -708,6 +737,393 @@
     return list[(Math.random() * list.length) | 0];
   }
 
+  /* ─── the ocarina's pond: lily pads, fairies and frogs ─────────── */
+
+  /* While the ocarina is the sound, lily pads lie on the water and drift, as
+     they do on the home page, and the notes are other creatures. A white
+     note is a fairy, a plain watercolour butterfly in the note's colour with
+     a soft light about it: it flies to a lily pad, settles there a while with
+     its wings slowly opening and closing, then lifts off and is gone. A
+     sharp is a frog in the note's colour, and a frog is only ever on a lily
+     pad: it appears on the one nearest where the note was played, leaps to
+     another, sits there a while, and fades. */
+  var PAD_GREEN = [128, 178, 132];
+  var shade = null;                // the soft shadow under a lily pad
+  var rafts = [];                  // the lily pads on the water
+  var scene = 0;                   // how much of them is showing, 0 to 1
+  var lastT = 0;
+  var glows = {};
+
+  /* a pad for the top sheet: the same painting as a note's pad, laid over
+     itself until it is solid enough to lie over the water's light */
+  function makeRaft() {
+    var thin = makePad(PAD_GREEN), s = sheet(thin.half), g = s.g, h = s.half, R = FLOWER_R * 0.8;
+    var i, k, n, th, low = 9, at = 0, a, px, d;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (i = 0; i < 5; i++) g.drawImage(thin.c, 0, 0);
+    /* the pen: where the slit is has to be found first, since the pad was painted elsewhere */
+    px = g.getImageData(0, 0, s.c.width, s.c.height); d = px.data;
+    function there(th, r) {
+      var x = Math.round((h + Math.cos(th) * r) * DPR), y = Math.round((h + Math.sin(th) * r) * DPR);
+      return d[(y * px.width + x) * 4 + 3] / 255;
+    }
+    for (i = 0; i < 90; i++) {
+      th = i / 90 * TAU; a = there(th, R * 0.6);
+      if (a < low) { low = a; at = th; }
+    }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.font = '400 15px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = 'rgb(58, 104, 76)';
+    n = 30;
+    for (i = 0; i < n; i++) {                        // dashes round the rim
+      th = i / n * TAU + rnd(-0.03, 0.03);
+      if (there(th, R * 0.86) > 0.5) ink(g, '-', h + Math.cos(th) * R * 0.95, h + Math.sin(th) * R * 0.95, th + Math.PI / 2, 0.62);
+    }
+    for (i = 0; i < 7; i++) {                        // and along the veins, out from the middle
+      th = at + 0.09 + (TAU - 0.18) * (i + 0.5) / 7;
+      for (k = 0; k < 3; k++) ink(g, '-', h + Math.cos(th) * R * (0.3 + 0.2 * k), h + Math.sin(th) * R * (0.3 + 0.2 * k), th, 0.42 - 0.07 * k);
+    }
+    ink(g, '*', h + Math.cos(at) * R * 0.08, h + Math.sin(at) * R * 0.08, at, 0.5);
+    return s;
+  }
+
+  function layRafts() {
+    var n = Math.round(clamp(W * H / 95000, 5, 10)), top = 100, bottom = Math.max(top + 180, H - 370);
+    var tries = 0, x, y, r;
+    function clear(o) { return Math.hypot(o.x - x, o.y - y) > (o.r + r) * 1.2; }
+    rafts = [];
+    while (rafts.length < n && tries++ < 400) {
+      r = rnd(34, 52) * S; x = rnd(0.07, 0.93) * W; y = rnd(top + r, bottom - r);
+      if (!rafts.every(clear)) continue;
+      rafts.push({
+        x: x, y: y, r: r, rot: rnd(0, TAU), spin: rnd(-0.05, 0.05), vx: rnd(-4, 4), vy: rnd(-2.5, 2.5), ph: rnd(0, TAU),
+        b: makeRaft(), top: top, bottom: bottom,
+        lily: Math.random() < 0.3 ? { b: pick(lilies, 'bold', makeLily, true), at: rnd(0, TAU), rot: rnd(0, TAU) } : null
+      });
+    }
+  }
+
+  /* they drift, turn back at the edges, and nudge each other apart */
+  function stepRafts(dt) {
+    var i, j, a, b, dx, dy, d, push;
+    for (i = 0; i < rafts.length; i++) {
+      a = rafts[i];
+      a.x += a.vx * dt; a.y += a.vy * dt; a.rot += a.spin * dt;
+      if (a.x < W * 0.05 + a.r) a.vx = Math.abs(a.vx); else if (a.x > W * 0.95 - a.r) a.vx = -Math.abs(a.vx);
+      if (a.y < a.top + a.r) a.vy = Math.abs(a.vy); else if (a.y > a.bottom - a.r) a.vy = -Math.abs(a.vy);
+      for (j = i + 1; j < rafts.length; j++) {
+        b = rafts[j];
+        dx = b.x - a.x; dy = b.y - a.y; d = Math.hypot(dx, dy) || 1;
+        push = (a.r + b.r) * 1.05 - d;
+        if (push > 0) { dx /= d; dy /= d; a.x -= dx * push * 0.5; a.y -= dy * push * 0.5; b.x += dx * push * 0.5; b.y += dy * push * 0.5; }
+      }
+    }
+  }
+
+  /* the shade each pad throws on the floor of the pond: soft, and a little way off down the light */
+  function drawShades(alpha) {
+    var i, a, s;
+    if (!shade) {
+      shade = sheet(64);
+      s = shade.g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      s.addColorStop(0, 'rgba(40, 84, 92, 0.62)');
+      s.addColorStop(0.62, 'rgba(40, 84, 92, 0.5)');
+      s.addColorStop(1, 'rgba(40, 84, 92, 0)');
+      shade.g.fillStyle = s;
+      shade.g.fillRect(0, 0, 128, 128);
+    }
+    for (i = 0; i < rafts.length; i++) {
+      a = rafts[i];
+      s = a.r * 1.22 / 64;
+      stamp(null, shade, a.x + a.r * 0.2, a.y + a.r * 0.3, s, s, 0, 0.62 * alpha);
+    }
+  }
+
+  function drawRafts(alpha) {
+    var i, a, s, r, t = now();
+    for (i = 0; i < rafts.length; i++) {
+      a = rafts[i];
+      s = a.r / (FLOWER_R * 0.8) * (0.9 + 0.1 * alpha);
+      r = a.rot + Math.sin(t * 0.4 + a.ph) * 0.05;
+      stamp(null, a.b, a.x, a.y, s, s, r, alpha, true);
+      if (a.lily) {
+        s = a.r * 0.62 / LILY_R;
+        stamp(null, a.lily.b, a.x + Math.cos(a.lily.at + r) * a.r * 0.36, a.y + Math.sin(a.lily.at + r) * a.r * 0.36, s, s, a.lily.rot + r, alpha, true);
+      }
+    }
+  }
+
+  /* the pad a creature makes for: a near one, but not one that is already
+     crowded (nor `skip`, the one it is leaving) */
+  function nearRaft(x, y, skip) {
+    function cost(a) {
+      var n = 0, i;
+      for (i = 0; i < marks.length; i++) if (marks[i].raft === a) n++;
+      return Math.hypot(a.x - x, a.y - y) + n * 150 * S + Math.random() * 60 * S;
+    }
+    var best = null, low = Infinity, i, c;
+    for (i = 0; i < rafts.length; i++) {
+      if (rafts[i] === skip && rafts.length > 1) continue;
+      c = cost(rafts[i]);
+      if (c < low) { low = c; best = rafts[i]; }
+    }
+    return best || { x: x, y: y, r: 0 };
+  }
+
+  /* a fairy's light: white at the heart, the note's colour around it */
+  function glowFor(pig) {
+    if (glows[pig]) return glows[pig];
+    var R = 64, s = sheet(R), g = s.g, col = PIGMENTS[pig], gr = g.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, 'rgba(255,255,246,1)');
+    gr.addColorStop(0.07, 'rgba(255,253,232,0.96)');
+    gr.addColorStop(0.2, rgba(mix(col, [255, 255, 255], 0.45), 0.62));
+    gr.addColorStop(0.5, rgba(col, 0.22));
+    gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, R * 2, R * 2);
+    return (glows[pig] = s);
+  }
+
+  /* one pen character on a painting in the making: at a place, turned, at a strength */
+  function ink(g, ch, x, y, turn, a) {
+    g.save(); g.translate(x, y); g.rotate(turn); g.globalAlpha = a; g.fillText(ch, 0, 0); g.restore();
+  }
+  function bez(p, t) {                              // a point on a curve: [start, pull, pull, end]
+    var u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]];
+  }
+
+  /* A fairy's wings, one side of them: a butterfly's, and as plain as a
+     brush can make them. Each wing is one round wash of the note's colour
+     and nothing else: laid on a little off itself each time so its edge
+     feathers, thin and pale where the brush was wet, the pigment pooled
+     deeper toward the tip and in a blot or two, and dried to a darker line
+     at the rim. No veins, no spots, no pen. Each wing is a list of curves,
+     [start, pull, pull, end]. */
+  var WING = 40;
+  var FORE = [[[1, -1], [1, -19], [14, -32], [25, -26]], [[25, -26], [34, -20], [24, -4], [1, 1]]];
+  var HIND = [[[1, 1], [14, 0], [21, 7], [17, 14]], [[17, 14], [13, 19], [3, 12], [1, 2]]];
+  var wings = {}, frogs = {};
+
+  function makeWings(pig) {
+    var col = PIGMENTS[pig], light = mix(col, [255, 255, 255], 0.3), deep = mix(col, [30, 32, 60], 0.3);
+    var s = sheet(WING), g = s.g;
+    function shape(w) {
+      g.beginPath();
+      g.moveTo(w[0][0][0], w[0][0][1]);
+      w.forEach(function (c) { g.bezierCurveTo(c[1][0], c[1][1], c[2][0], c[2][1], c[3][0], c[3][1]); });
+      g.closePath();
+    }
+    function paint(w, tip, reach, thin) {
+      var i, p, gr;
+      for (i = 0; i < 7; i++) {                      // the wash, a little off itself each time
+        g.save();
+        g.translate(rnd(-0.9, 0.9), rnd(-0.9, 0.9));
+        shape(w);
+        g.fillStyle = rgba(light, thin ? 0.13 : 0.17);
+        g.fill();
+        g.restore();
+      }
+      shape(w);
+      g.save();
+      g.clip();
+      gr = g.createRadialGradient(tip[0], tip[1], 1, tip[0], tip[1], reach);   // pooled toward the tip, thin at the root
+      gr.addColorStop(0, rgba(deep, thin ? 0.4 : 0.6));
+      gr.addColorStop(0.5, rgba(col, thin ? 0.3 : 0.45));
+      gr.addColorStop(1, rgba(col, 0));
+      g.fillStyle = gr;
+      g.fillRect(-WING, -WING, WING * 2, WING * 2);
+      for (i = 0; i < 3; i++) {                      // a blot or two where it was wetter
+        p = bez(w[0], rnd(0.3, 0.95));
+        g.fillStyle = rgba(deep, 0.13);
+        g.beginPath(); g.arc(p[0] * rnd(0.5, 0.8), p[1] * rnd(0.5, 0.8), rnd(3, 6.5), 0, TAU); g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.2)';         // and a bloom where water ran back into it
+      g.beginPath(); g.arc(tip[0] * 0.3 + rnd(-2, 2), tip[1] * 0.3 + rnd(-2, 2), rnd(3, 5), 0, TAU); g.fill();
+      g.restore();
+      shape(w);
+      g.strokeStyle = rgba(deep, 0.34);              // the line pigment dries to at the edge
+      g.lineWidth = 0.9;
+      g.stroke();
+    }
+    g.translate(WING, WING);
+    g.lineJoin = 'round';
+    paint(HIND, [16, 13], 20, true);
+    paint(FORE, [26, -24], 34, false);
+    return s;
+  }
+
+  /* A fairy, seen from above: a butterfly, with a soft light about it in its
+     note's colour. Its wings are drawn at `open` of their full width (0
+     shut, 1 spread), which is how a beating wing looks from over it. Between
+     them one stroke of dark ink for a body, and two long feelers, each ending
+     in a drop. `turn` is the way it faces. */
+  function fairy(x, y, k, turn, open, pig, alpha, light) {
+    var b = wings[pig] || (wings[pig] = makeWings(pig)), side, w = 0.22 + 0.78 * open;
+    var dark = rgba(mix(PIGMENTS[pig], [28, 30, 60], 0.72), 1);
+    stamp(null, light, x, y, 0.55 * k, 0.55 * k, 0, 0.42 * alpha, true);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alpha;
+    for (side = -1; side <= 1; side += 2) {
+      ctx.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
+      ctx.rotate(turn);
+      ctx.scale(side * w * k, k);
+      ctx.drawImage(b.c, -b.half, -b.half, b.half * 2, b.half * 2);
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
+    ctx.rotate(turn);
+    ctx.scale(k, k);
+    ctx.globalAlpha = 0.88 * alpha;
+    ctx.fillStyle = dark;
+    ctx.strokeStyle = dark;
+    ctx.lineCap = 'round';
+    ctx.beginPath();                                 // the body: a stroke, fullest near the head
+    ctx.moveTo(0, -5.5);
+    ctx.quadraticCurveTo(1.5, -1, 0.3, 11);
+    ctx.quadraticCurveTo(-1.5, -1, 0, -5.5);
+    ctx.fill();
+    ctx.lineWidth = 0.5;
+    for (side = -1; side <= 1; side += 2) {          // feelers
+      ctx.beginPath();
+      ctx.moveTo(side * 0.3, -5);
+      ctx.quadraticCurveTo(side * 1.5, -13, side * 7.5, -18.5);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(side * 7.5, -18.5, 0.95, 0, TAU); ctx.fill();
+    }
+  }
+
+  /* A frog, seen from above, in the note's colour, and as plain as the
+     butterflies: what a loaded brush leaves. One round wash for the body,
+     thin in places and pooled deeper in others; each limb a single bent
+     stroke, with three short touches set a little apart from its end for
+     toes; and two blots of black ink for eyes. No outline, no pen. Sitting,
+     its limbs are splayed and bent; in the air (`leap`) they are stretched
+     out before and behind. */
+  var FROG = 62, FROG_K = 2.2;
+  var TORSO = [[8.2, 0], [6.8, 3.7], [2.6, 5.9], [-2.6, 6.3], [-6.5, 4.5], [-7.9, 0], [-6.5, -4.5], [-2.6, -6.3], [2.6, -5.9], [6.8, -3.7]];
+
+  function makeFrog(pig, leap) {
+    var col = PIGMENTS[pig], light = mix(col, [255, 255, 236], 0.32), deep = mix(col, [24, 40, 44], 0.34);
+    var s = sheet(FROG), g = s.g, i, k, side, a, b, th, gr;
+    function loop(P) {
+      g.beginPath();
+      a = P[P.length - 1]; b = P[0];
+      g.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      for (i = 0; i < P.length; i++) {
+        a = P[i]; b = P[(i + 1) % P.length];
+        g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      }
+      g.closePath();
+    }
+    /* a limb is a run of joints, [x, y, half-width]: one soft stroke through them */
+    function limb(J) {
+      var L = [], R = [], dx, dy, d, n;
+      for (i = 0; i < J.length; i++) {
+        a = J[Math.max(0, i - 1)]; b = J[Math.min(J.length - 1, i + 1)];
+        dx = b[0] - a[0]; dy = b[1] - a[1]; d = Math.hypot(dx, dy) || 1;
+        L.push([J[i][0] - dy / d * J[i][2], J[i][1] + dx / d * J[i][2]]);
+        R.push([J[i][0] + dy / d * J[i][2], J[i][1] - dx / d * J[i][2]]);
+      }
+      a = J[J.length - 1]; b = J[J.length - 2];
+      d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      L.push([a[0] - (b[0] - a[0]) / d * a[2], a[1] - (b[1] - a[1]) / d * a[2]]);
+      L = L.concat(R.reverse());
+      for (n = 0; n < 3; n++) {
+        g.save();
+        g.translate(rnd(-0.25, 0.25), rnd(-0.25, 0.25));
+        loop(L);
+        g.fillStyle = rgba(mix(light, col, 0.45), 0.36);
+        g.fill();
+        g.restore();
+      }
+    }
+    /* toes: three touches of the brush, fanned, a little way off the end of the limb */
+    function toes(x, y, way, len) {
+      for (k = -1; k <= 1; k++) {
+        th = way + k * 0.42;
+        g.fillStyle = rgba(mix(light, col, 0.5), 0.8);
+        g.beginPath();
+        g.ellipse(x + Math.cos(th) * (0.9 + len / 2), y + Math.sin(th) * (0.9 + len / 2), len / 2, 0.42, th, 0, TAU);
+        g.fill();
+      }
+    }
+
+    g.translate(FROG, FROG);
+    g.scale(FROG_K, FROG_K);
+    g.lineJoin = 'round';
+    for (side = -1; side <= 1; side += 2) {
+      if (leap) {
+        limb([[4.4, side * 4.2, 1.5], [8.6, side * 6.2, 1.1], [11.8, side * 5.8, 0.85]]);
+        toes(11.8, side * 5.8, side * 0.2, 2.6);
+        limb([[-5.4, side * 3.8, 2.3], [-11, side * 5.4, 1.7], [-17, side * 4.7, 1.2], [-21, side * 5.7, 0.9]]);
+        toes(-21, side * 5.7, Math.PI - side * 0.15, 3.4);
+      } else {
+        limb([[4.4, side * 4.6, 1.5], [6.6, side * 8.8, 1.15], [9.8, side * 9.9, 0.85]]);
+        toes(9.8, side * 9.9, side * 0.55, 2.6);
+        limb([[-4.8, side * 4.6, 2.3], [-3, side * 10.4, 1.7], [-8.6, side * 10.9, 1.2], [-10.8, side * 13.4, 0.9]]);
+        toes(-10.8, side * 13.4, side * 2.05, 3.4);
+      }
+    }
+
+    /* the body: the wash, a little off itself each time, then what happened in it as it dried */
+    for (k = 0; k < 7; k++) {
+      g.save();
+      g.translate(rnd(-0.4, 0.4), rnd(-0.4, 0.4));
+      loop(TORSO);
+      g.fillStyle = rgba(light, 0.2);
+      g.fill();
+      g.restore();
+    }
+    loop(TORSO);
+    g.save();
+    g.clip();
+    gr = g.createLinearGradient(4, -6, -5, 6.5);     // thin and warm on one shoulder, pooled at the other hip
+    gr.addColorStop(0, 'rgba(255,250,200,0.3)');
+    gr.addColorStop(0.45, rgba(col, 0.25));
+    gr.addColorStop(1, rgba(deep, 0.62));
+    g.fillStyle = gr;
+    g.fillRect(-9, -7, 18, 14);
+    for (k = 0; k < 4; k++) {
+      g.fillStyle = rgba(deep, 0.13);
+      g.beginPath(); g.arc(rnd(-5.5, 4), rnd(-4, 4.5), rnd(1.6, 3.4), 0, TAU); g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,244,0.2)';           // a bloom where water ran back in
+    g.beginPath(); g.arc(rnd(0, 3), rnd(-3, 0), rnd(1.8, 2.8), 0, TAU); g.fill();
+    g.restore();
+    loop(TORSO);
+    g.strokeStyle = rgba(deep, 0.28);                // the line pigment dries to at the edge
+    g.lineWidth = 0.45;
+    g.stroke();
+
+    /* the eyes: two blots of ink, standing a little out of the head */
+    for (side = -1; side <= 1; side += 2) {
+      g.fillStyle = 'rgba(22, 22, 30, 0.94)';
+      g.beginPath(); g.ellipse(6.5, side * 4, 1.55, 1.15, side * 0.9, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      g.beginPath(); g.ellipse(6.9, side * 4 - 0.3, 0.42, 0.26, side * 0.9, 0, TAU); g.fill();
+    }
+    return s;
+  }
+
+  /* `lift` is how far off the ground it is, 0 to 1: it is drawn larger, and
+     its shade falls further off. `breath` swells its sides a little. */
+  function frog(x, y, k, turn, pig, alpha, lift, breath) {
+    var id = pig + (lift > 0.05 ? 'L' : 'S');
+    var b = frogs[id] || (frogs[id] = makeFrog(pig, lift > 0.05)), s = k * (1 + 0.3 * lift) / FROG_K;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.setTransform(DPR, 0, 0, DPR, x * DPR, (y - lift * 5 * k) * DPR);
+    ctx.rotate(turn);
+    ctx.scale(s, s * (1 + 0.04 * breath));
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(46, 80, 70, 0.3)';
+    ctx.shadowBlur = (3 + 6 * lift) * DPR; ctx.shadowOffsetX = (1 + 4 * lift) * DPR; ctx.shadowOffsetY = (2 + 8 * lift) * DPR;
+    ctx.drawImage(b.c, -b.half, -b.half, b.half * 2, b.half * 2);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  }
+
   /* ─── the marks ────────────────────────────────────────────────── */
 
   var RING_CHARS = ['·', '·', '·', '.', '.', "'", '°'];
@@ -726,7 +1142,7 @@
     var k = S * key.size * rnd(0.92, 1.08);
     /* a beat leaves only a ring and the drum's name */
     var m = {
-      kind: beat ? 'beat' : key.kind, pig: key.pig, ch: beat ? beat.label : key.label,
+      kind: beat ? 'beat' : mode === 'ocarina' ? (key.def.white ? 'fairy' : 'frog') : key.kind, pig: key.pig, ch: beat ? beat.label : key.label,
       x: x, y: y, k: k, born: now(), rot: rnd(0, TAU), spin: rnd(-0.3, 0.3)
     };
     var i;
@@ -746,6 +1162,32 @@
       m.th = (Math.random() < 0.5 ? 0 : Math.PI) + rnd(-0.7, 0.7);
       m.curve = rnd(-0.14, 0.14);
       m.phase = rnd(0, TAU);
+    } else if (m.kind === 'fairy' || m.kind === 'frog') {
+      m.ring = dots(22);
+      m.phase = rnd(0, TAU);
+      m.px = x; m.py = y; m.turn = rnd(0, TAU);
+      if (m.kind === 'fairy') {
+        /* it makes for a lily pad, and comes to rest a little off its middle */
+        m.raft = nearRaft(x, y);
+        m.off = [rnd(-0.38, 0.38) * m.raft.r, rnd(-0.38, 0.38) * m.raft.r];
+        m.glow = glowFor(m.pig);
+        m.fly = clamp(Math.hypot(m.raft.x + m.off[0] - x, m.raft.y + m.off[1] - y) / (230 * S), 0.9, 2.6);   // seconds in the air
+        m.rest = 4.5;
+        m.away = 1.8;
+        m.life = m.fly + m.rest + m.away;
+      } else {
+        /* a frog starts on the lily pad nearest the note, and leaps to another */
+        m.from = rafts.slice().sort(function (a, b) { return Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y); })[0] || { x: x, y: y, r: 0 };
+        m.foff = [rnd(-0.3, 0.3) * m.from.r, rnd(-0.3, 0.3) * m.from.r];
+        m.raft = nearRaft(m.from.x, m.from.y, m.from);
+        m.off = [rnd(-0.3, 0.3) * m.raft.r, rnd(-0.3, 0.3) * m.raft.r];
+        m.x = m.from.x + m.foff[0]; m.y = m.from.y + m.foff[1];     // its ring goes out from where it sits
+        m.up = 0.5;                                    // a moment on the first pad
+        m.leap = clamp(Math.hypot(m.raft.x - m.from.x, m.raft.y - m.from.y) / (420 * S), 0.42, 0.8);
+        m.sit = 5;
+        m.out = 0.8;
+        m.life = m.up + m.leap + m.sit + m.out;
+      }
     } else if (m.kind === 'pad') {
       m.life = 11;
       m.b = pick(pads, m.pig, makePad, PIGMENTS[m.pig]);
@@ -789,6 +1231,53 @@
       if (sn > 0) { cs = -cs; sn = -sn; }
       lx = m.px + cs * m.len * 0.2;
       ly = m.py + sn * m.len * 0.2;
+
+    } else if (m.kind === 'fairy') {
+      /* to the lily pad in a wavering arc, a rest there, then up and away */
+      px = m.raft.x + m.off[0]; py = m.raft.y + m.off[1];
+      if (t < m.fly) {
+        u = t / m.fly; s = smooth(u);
+        lx = m.x + (px - m.x) * s + Math.sin(u * Math.PI) * Math.sin(t * 5 + m.phase) * 22 * m.k;
+        ly = m.y + (py - m.y) * s - Math.sin(u * Math.PI) * 34 * m.k;
+        open = Math.abs(Math.sin(t * 16 + m.phase));
+      } else if (t < m.fly + m.rest) {
+        lx = px; ly = py;
+        open = 0.6 + 0.38 * Math.sin((t - m.fly) * 1.8);
+      } else {
+        u = (t - m.fly - m.rest) / m.away;
+        lx = px + Math.sin(u * 4 + m.phase) * 16 * m.k * u;
+        ly = py - 110 * m.k * u * u;
+        open = Math.abs(Math.sin(t * 16 + m.phase));
+      }
+      /* it faces the way it is going */
+      if (Math.hypot(lx - m.px, ly - m.py) > 0.4) {
+        r = Math.atan2(ly - m.py, lx - m.px) + Math.PI / 2;
+        m.turn += Math.atan2(Math.sin(r - m.turn), Math.cos(r - m.turn)) * 0.2;
+      }
+      m.px = lx; m.py = ly;
+      fairy(lx, ly, m.k * 1.7, m.turn, open, m.pig, fade(t, m.life, 0.25, m.away / m.life), m.glow);
+      ly += 40 * m.k;
+
+    } else if (m.kind === 'frog') {
+      /* on one lily pad, one leap to another, a sit, and it fades: never in the water */
+      cs = m.from.x + m.foff[0]; sn = m.from.y + m.foff[1];
+      px = m.raft.x + m.off[0]; py = m.raft.y + m.off[1];
+      a = smooth(t / 0.3);
+      tt = t - m.up; s = 0;
+      if (tt < 0) {
+        lx = cs; ly = sn;
+        m.turn = Math.atan2(py - sn, px - cs);
+      } else if (tt < m.leap) {
+        u = tt / m.leap; r = smooth(u);
+        lx = cs + (px - cs) * r; ly = sn + (py - sn) * r;
+        s = Math.sin(Math.PI * u);
+        m.turn = Math.atan2(py - sn, px - cs);
+      } else {
+        lx = px; ly = py;
+        if (t > m.life - m.out) a = 1 - smooth((t - (m.life - m.out)) / m.out);
+      }
+      frog(lx, ly - s * 16 * m.k, m.k * 2.3, m.turn, m.pig, a, s, Math.sin(t * 5 + m.phase));
+      ly += 36 * m.k;
 
     } else if (m.kind === 'pad') {
       a = fade(t, m.life, 0.5, 0.55);
@@ -1071,11 +1560,14 @@
     var dpr = Math.min(win.devicePixelRatio || 1, 2);
     if (!w || !h) return;                       // not laid out yet (a hidden tab)
     if (w === W && h === H && dpr === DPR) return;
-    if (dpr !== DPR) { blobs = {}; kois = {}; pads = {}; lilies = {}; }
+    if (dpr !== DPR) { blobs = {}; kois = {}; pads = {}; lilies = {}; glows = {}; wings = {}; frogs = {}; shade = null; }
+    rafts = [];                                 // laid again for the new size
     W = w; H = h; DPR = dpr;
     S = clamp(Math.min(W, H) / 700, 0.78, 1.2);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
+    air.width = canvas.width;
+    air.height = canvas.height;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     paintGround();
@@ -1088,24 +1580,48 @@
   function now() { return (win.performance && performance.now ? performance.now() : Date.now()) / 1000; }
 
   function frame() {
-    var t = now(), i, m, alive = [];
+    var t = now(), dt = clamp(t - lastT, 0, 0.05), i, m, alive = [];
+    lastT = t;
     clear();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    /* the ocarina's lily pads come up onto the water, and sink away when it is put down */
+    scene = clamp(scene + (mode === 'ocarina' ? dt : -dt) / 1.4, 0, 1);
+    if (aired) {
+      sky.setTransform(1, 0, 0, 1, 0, 0);
+      sky.clearRect(0, 0, air.width, air.height);
+      aired = false;
+    }
+    if (scene > 0) {
+      if (!rafts.length) layRafts();
+      stepRafts(dt);
+      drawShades(smooth(scene));                 // on the pond's floor, under the moving light
+      ctx = sky; aired = true;
+      drawRafts(smooth(scene));                  // and the pads themselves over it
+      ctx = water;
+    }
     for (i = 0; i < marks.length; i++) {
       m = marks[i];
-      if (t - m.born < m.life) { draw(m, t - m.born); alive.push(m); }
+      if (t - m.born < m.life) {
+        /* fairies and frogs are over the water; everything else is in it */
+        if (m.kind === 'fairy' || m.kind === 'frog') { ctx = sky; aired = true; } else ctx = water;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        draw(m, t - m.born);
+        alive.push(m);
+      }
     }
     marks = alive;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    if (marks.length) win.requestAnimationFrame(frame);
+    [sky, water].forEach(function (c) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+    });
+    ctx = water;
+    if (marks.length || scene > 0 || mode === 'ocarina') win.requestAnimationFrame(frame);
     else running = false;
   }
 
   function kick() {
-    if (running || !marks.length) return;
+    if (running || !(marks.length || scene > 0 || mode === 'ocarina')) return;
     running = true;
     win.requestAnimationFrame(frame);
   }
@@ -1640,8 +2156,92 @@
       doc.body.appendChild(svg);
     })();
 
+    /* The ocarina: what the keyboard turns into when the ocarina is the
+       sound. The same keys, laid out as its finger holes (piano-art.css): a
+       large hole for each white note, a small one above for each sharp.
+
+       Its body is a plump sweet-potato ocarina, round and full at the low
+       end and drawn out to a blunt point at the high one, with the
+       mouthpiece a rounded hump on its back. It is painted the way the
+       resume's river is, a pixel at a time: one wash of blue whose pigment
+       lay unevenly, in clouds, gathered deeper toward the underside, and
+       dried to a darker line just inside a ragged edge. `BODY` is its outline, in a box 620 wide and 170
+       tall that is stretched to the keyboard's own; the hump stands above
+       that box, so the painting is a little larger than it. */
+    var BODY = 'M96,13 C84,13 70,15 58,19 C24,30 3,60 3,96 C3,142 44,168 108,169 C230,172 380,168 480,140 ' +
+      'C560,118 608,100 611,74 C614,50 588,36 552,30 C440,13 340,10 300,12 C276,12 266,2 262,-12 ' +
+      'C256,-36 236,-46 200,-46 C164,-46 144,-36 138,-14 C134,2 122,13 96,13 Z';
+    var clay = doc.createElement('div'), wash = doc.createElement('canvas'), washed = '';
+    clay.className = 'keys-ocarina';
+    clay.appendChild(wash);
+    box.appendChild(clay);
+
+    function paintOcarina() {
+      var bw = box.clientWidth, bh = box.clientHeight;
+      var q = (win.devicePixelRatio || 1) > 1 ? 1.5 : 1;
+      if (!bw || !bh || washed === bw + 'x' + bh + 'x' + q || !win.Path2D) return;
+      washed = bw + 'x' + bh + 'x' + q;
+      var sx = bw / 620 * q, sy = bh / 170 * q;             // the outline's units, in pixels of the painting
+      var w = Math.ceil(640 * sx), h = Math.ceil(240 * sy);
+      var PALE = [124, 152, 224], MID = [54, 78, 170], DEEP = [20, 32, 104];
+      var mask = doc.createElement('canvas'), mg, g, img, d, A, B, x, y, dx, dy, p, e, cover, tide, pool, load, bloom, tone, c, n, a;
+
+      /* the shape, and two softened copies of it: how near the edge a point is, closely and broadly */
+      mask.width = w; mask.height = h;
+      mg = mask.getContext('2d');
+      mg.setTransform(sx, 0, 0, sy, 10 * sx, 60 * sy);
+      mg.fillStyle = '#fff';
+      mg.fill(new win.Path2D(BODY));
+      function soft(by) {
+        var from = mask, cw = w, ch = h, small, back;
+        while (cw > w / by && cw > 8 && ch > 8) {
+          cw = Math.ceil(cw / 2); ch = Math.ceil(ch / 2);
+          small = doc.createElement('canvas'); small.width = cw; small.height = ch;
+          small.getContext('2d').drawImage(from, 0, 0, cw, ch);
+          from = small;
+        }
+        back = doc.createElement('canvas'); back.width = w; back.height = h;
+        back.getContext('2d').drawImage(from, 0, 0, w, h);
+        return back.getContext('2d').getImageData(0, 0, w, h).data;
+      }
+      A = soft(8 * q);
+      B = soft(32 * q);
+
+      wash.width = w; wash.height = h;
+      g = wash.getContext('2d');
+      img = g.createImageData(w, h); d = img.data;
+      for (y = 0; y < h; y++) {
+        dy = y / sy;
+        for (x = 0; x < w; x++) {
+          p = (y * w + x) * 4;
+          if (A[p + 3] < 40) continue;
+          dx = x / sx;
+          /* a ragged edge: 0.5 is where the wash stops */
+          e = A[p + 3] / 255 + (fbm(dx * 0.035 + 3, dy * 0.035 + 7) - 0.5) * 0.2 + (fbm(dx * 0.16 + 20, dy * 0.16 + 20) - 0.5) * 0.07;
+          cover = smooth((e - 0.47) / 0.06);
+          if (cover <= 0) {
+            /* a little colour crept out into the wet paper past it */
+            if (e > 0.38) { d[p] = PALE[0]; d[p + 1] = PALE[1]; d[p + 2] = PALE[2]; d[p + 3] = (e - 0.38) / 0.09 * 34; }
+            continue;
+          }
+          tide = Math.exp(-sq((e - 0.575) / 0.045));         // the line pigment dries to at the edge
+          pool = 1 - smooth((B[p + 3] / 255 - 0.5) / 0.45);   // and how it gathers toward the edges more widely
+          load = fbm(dx * 0.011 + 11, dy * 0.011 * 2.2 + 2);  // clouds of it
+          bloom = fbm(dx * 0.03 + 40, dy * 0.03 + 40);
+          tone = clamp(0.36 + (load - 0.5) * 1.3 + (bloom - 0.5) * 0.5 + pool * 0.3 + ((dy - 60) / 170 - 0.45) * 0.42 +
+                       tide * 0.3, 0, 1);
+          c = tone < 0.5 ? mix(PALE, MID, tone * 2) : mix(MID, DEEP, tone * 2 - 1);
+          n = (hash(x, y) - 0.5) * 16 + (vnoise(x * 0.6 / q, y * 0.6 / q) - 0.5) * 12;   // grain, and the tooth of the paper
+          a = cover * (0.93 + 0.07 * load);
+          d[p] = clamp(c[0] + n, 0, 255); d[p + 1] = clamp(c[1] + n, 0, 255); d[p + 2] = clamp(c[2] + n, 0, 255);
+          d[p + 3] = a * 255;
+        }
+      }
+      g.putImageData(img, 0, 0);
+    }
+
     allKeys.forEach(function (def) {
-      var el = doc.createElement('div'), cap = doc.createElement('span'), name = doc.createElement('span');
+      var el = doc.createElement('div'), hole = doc.createElement('span'), cap = doc.createElement('span'), name = doc.createElement('span');
       /* the last sharp has no white key after it: it hangs off the end (and is left off a phone) */
       el.className = 'key ' + (def.white ? 'key-white' : 'key-black') + (def.col > whiteKeys.length - 1 ? ' key-edge' : '');
       el.setAttribute('role', 'button');
@@ -1651,10 +2251,20 @@
       /* the white keys speckle finely; the dark ones only cloud, as a heavy wash does */
       el.style.setProperty('--wash', 'url(#key-wash-' + (def.white ? all.length % 3 : 3 + all.length % 2) + ')');
       el.style.setProperty('--lean', (rnd(-0.5, 0.5)).toFixed(2) + 'deg');
+      /* as a hole on the ocarina: its body narrows toward the high end, so the holes
+         grow smaller along it, the large ones climb with its lower edge and the small
+         ones sink a little with its upper */
+      var along = def.col / (whiteKeys.length - 1);
+      el.style.setProperty('--f', (def.white ? 0.8 - 0.26 * along : 0.74 - 0.16 * along).toFixed(3));
+      if (def.white) el.style.setProperty('--rise', (0.076 + 0.254 * Math.pow(along, 1.6)).toFixed(3));
+      else el.style.setProperty('--drop', (0.15 + 0.07 * along * along).toFixed(3));
+      el.style.setProperty('--blot', ['47% 53% 50% 50% / 52% 48% 53% 47%', '53% 47% 46% 54% / 48% 54% 46% 52%', '50% 50% 54% 46% / 45% 52% 48% 55%'][all.length % 3]);
+      hole.className = 'key-hole';                   // only the ocarina draws it
       cap.className = 'key-cap';
       cap.textContent = def.ch;                      // the computer key that plays it
       name.className = 'key-name';
-      el.appendChild(cap);
+      hole.appendChild(cap);
+      el.appendChild(hole);
       el.appendChild(name);
       el.def = def;
       row.appendChild(el);
@@ -1677,6 +2287,10 @@
         sounds.children[i].setAttribute('aria-pressed', sounds.children[i].value === mode ? 'true' : 'false');
       }
       box.classList.toggle('is-beats', beats());
+      /* the keyboard is an ocarina while the ocarina is the sound */
+      box.classList.toggle('is-ocarina', mode === 'ocarina');
+      doc.documentElement.classList.toggle('sound-ocarina', mode === 'ocarina');
+      if (mode === 'ocarina') paintOcarina();
     }
     function setShift(on) {
       if (on === shift) return;
@@ -1685,7 +2299,7 @@
     }
 
     box.className = 'keys';
-    box.setAttribute('aria-label', 'piano keys');
+    box.setAttribute('aria-label', 'keys');
     row.className = 'keys-row';
     box.appendChild(row);
 
@@ -1800,11 +2414,15 @@
 
     doc.body.appendChild(box);
     doc.body.appendChild(bar);
+    win.addEventListener('resize', function () { if (mode === 'ocarina') paintOcarina(); });
   }
 
   /* ─── start ────────────────────────────────────────────────────── */
 
   function start() {
+    /* the top sheet goes over the water's light and under the paper's grain */
+    if (grain && grain.parentNode) grain.parentNode.insertBefore(air, grain);
+    else canvas.parentNode.appendChild(air);
     paintGrain();
     if (!startWater()) paintShimmer();
     buildKeys();
@@ -1812,7 +2430,7 @@
     win.addEventListener('resize', resize);
     /* the koi and lilies carry pen work: repaint them once the pen's font is in */
     if (doc.fonts && doc.fonts.load) {
-      doc.fonts.load("12px 'DM Mono'").then(function () { kois = {}; lilies = {}; }, function () {});
+      doc.fonts.load("12px 'DM Mono'").then(function () { kois = {}; lilies = {}; wings = {}; frogs = {}; rafts = []; }, function () {});
     }
   }
 

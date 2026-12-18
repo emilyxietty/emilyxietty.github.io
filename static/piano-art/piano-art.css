@@ -40,6 +40,7 @@ body {
 /* ─── layers ─────────────────────────────────────────────────────── */
 
 #paper,
+.paper-air,
 .grain {
     position: fixed;
     inset: 0;
@@ -56,6 +57,10 @@ body {
     pointer-events: none;
     background-size: 220px 220px;
 }
+
+/* what floats on the water or flies over it: a second sheet, above the
+   moving light (piano-art.js draws on both) */
+.paper-air { pointer-events: none; }
 
 /* The water moving: a clear layer of light and shade over the sheet, drawn
    live by piano-art.js. */
@@ -172,7 +177,10 @@ body {
 
 /* ─── the keyboard along the bottom (built by piano-art.js) ───────── */
 
-:root { --keys: clamp(96px, 16vh, 132px); }
+:root {
+    --keys: clamp(96px, 16vh, 132px);
+    --raise: 0px;                                   /* how much higher everything above the keys sits (the ocarina is taller) */
+}
 
 /* nine white keys and their sharps, centred */
 .keys {
@@ -221,6 +229,9 @@ body {
     transform: rotate(var(--lean, 0deg));
     transition: background-color 0.18s ease, opacity 0.18s ease;
 }
+
+/* the hole a key becomes on the ocarina: on the piano it is not there at all */
+.key-hole { display: contents; }
 
 /* the computer key that plays it, above the note */
 .key-cap { font-size: 12.5px; font-weight: 500; }
@@ -282,7 +293,7 @@ body {
 .keys-bar {
     position: fixed;
     left: 50%;
-    bottom: calc(var(--keys) + 8px);
+    bottom: calc(var(--keys) + var(--raise) + 8px);
     z-index: 4;
     display: flex;
     align-items: center;
@@ -364,7 +375,7 @@ body {
 
     .keys-bar {
         left: 0;
-        bottom: calc(var(--keys) + env(safe-area-inset-bottom, 0px) + 10px);
+        bottom: calc(var(--keys) + var(--raise) + env(safe-area-inset-bottom, 0px) + 10px);
         flex-wrap: wrap;
         justify-content: flex-start;
         width: 100%;
@@ -522,10 +533,125 @@ body {
 
 /* with the keyboard along the bottom, the hint and the "?" sit above it
    (last in the file, so it wins over their own rules above) */
-.hint { bottom: calc(var(--keys) + 52px); }
-.help-btn { bottom: calc(var(--keys) + 10px); }
+.hint { bottom: calc(var(--keys) + var(--raise) + 52px); }
+.help-btn { bottom: calc(var(--keys) + var(--raise) + 10px); }
 
 @media (hover: none) and (pointer: coarse) {
-    .hint { bottom: calc(var(--keys) + 104px); }
-    .help-btn { bottom: calc(var(--keys) + env(safe-area-inset-bottom, 0px) + 10px); }
+    .hint { bottom: calc(var(--keys) + var(--raise) + 104px); }
+    .help-btn { bottom: calc(var(--keys) + var(--raise) + env(safe-area-inset-bottom, 0px) + 10px); }
+}
+
+/* ─── the ocarina: what the keys become when it is the sound ──────── */
+
+/* piano-art.js paints the body and marks the keyboard `.is-ocarina`; the same
+   keys are then set out as its finger holes. It is plumper than the
+   keyboard is tall, and its mouthpiece stands above it, so everything over
+   the keyboard moves up to clear it. */
+/* --oc is how tall the ocarina is; its mouthpiece stands about a quarter as high again */
+.sound-ocarina {
+    --oc: clamp(150px, 25vh, 196px);
+    --raise: calc(var(--oc) * 1.3 + 18px - var(--keys));
+}
+
+.keys.is-ocarina {
+    bottom: 12px;
+    width: min(100% - 40px, 500px);
+    height: var(--oc);
+    color: #f6f3df;
+    filter: drop-shadow(0 6px 7px rgba(40, 70, 84, 0.3));
+}
+
+.keys-ocarina { display: none; }
+
+.is-ocarina .keys-ocarina {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+}
+
+/* the painting is a little larger than the keyboard's box: a margin all
+   round, and the mouthpiece above (see `BODY` in piano-art.js) */
+.keys-ocarina canvas {
+    position: absolute;
+    left: -1.613%;
+    top: -35.294%;
+    width: 103.226%;
+    height: 141.176%;
+}
+
+/* the holes lie over the part of the body before it draws out to its point */
+.is-ocarina .keys-row {
+    position: absolute;
+    inset: 0 12% 0 7%;
+    gap: 0;
+    height: auto;
+}
+
+.is-ocarina .key {
+    padding-bottom: 0;
+    font-size: 9.5px;
+    line-height: 1.2;
+}
+
+.is-ocarina .key::before { display: none; }         /* no piano key under it */
+
+.is-ocarina .key-white {
+    gap: 3px;
+    padding-bottom: calc(var(--oc) * var(--rise, 0.1));
+}
+
+/* a finger hole: a blot of dark ink dropped onto the wash, none of them
+   quite round, its edge a little soft where it bled. the letter that plays
+   it is written in it */
+.is-ocarina .key-hole {
+    display: grid;
+    place-items: center;
+    width: calc(var(--f, 0.7) * var(--grow, 1) * 100%);
+    aspect-ratio: 1;
+    border-radius: var(--blot, 50%);
+    background: radial-gradient(circle at 44% 40%, rgba(30, 34, 78, 0.9), rgba(14, 16, 48, 0.96) 70%, rgba(10, 12, 40, 0.9));
+    box-shadow: 0 0 3px 1px rgba(14, 18, 56, 0.55);
+    transition: background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+
+.is-ocarina .key .key-cap { opacity: 0.85; }
+.is-ocarina .key .key-name { opacity: 0.85; }
+
+/* played: the note's own light comes out of the hole */
+.is-ocarina .key.is-down .key-hole {
+    background: radial-gradient(circle at 50% 50%, #fffdf0 0%, rgb(var(--pig)) 72%);
+    box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.7),
+        0 0 14px 4px rgba(var(--pig), 0.9),
+        0 0 30px 10px rgba(255, 250, 214, 0.5);
+    color: #3c3a39;
+}
+
+/* the sharps: small holes along the top, each between its two neighbours */
+.is-ocarina .key-black {
+    top: calc(var(--oc) * var(--drop, 0.15));
+    width: 7.5%;
+    height: auto;
+    gap: 3px;
+    padding-bottom: 0;
+    font-size: 8px;
+}
+
+.is-ocarina .key-black .key-cap { font-size: 10.5px; }
+
+@media (hover: none) and (pointer: coarse) {
+    .sound-ocarina { --oc: clamp(150px, 22vh, 178px); }
+
+    .keys.is-ocarina {
+        left: 6px;
+        right: 6px;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+        width: auto;
+        padding: 0;
+    }
+
+    .is-ocarina .keys-row { inset: 0 11% 0 6%; }
+    .is-ocarina .key { --grow: 1.08; }
+    .is-ocarina .key-black { width: 9%; --grow: 1.2; }
 }
