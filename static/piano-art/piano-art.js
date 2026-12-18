@@ -899,8 +899,8 @@
      brush can make them. Each wing is one round wash of the note's colour
      and nothing else: laid on a little off itself each time so its edge
      feathers, thin and pale where the brush was wet, the pigment pooled
-     deeper toward the tip and in a blot or two, and dried to a darker line
-     at the rim. No veins, no spots, no pen. Each wing is a list of curves,
+     deeper toward the tip and in a blot or two and gathered a little toward
+     the rim, with an edge that bleeds. No veins, no spots, no pen. Each wing is a list of curves,
      [start, pull, pull, end]. */
   var WING = 40;
   var FORE = [[[1, -1], [1, -19], [14, -32], [25, -26]], [[25, -26], [34, -20], [24, -4], [1, 1]]];
@@ -917,18 +917,19 @@
       g.closePath();
     }
     function paint(w, tip, reach, thin) {
-      var i, p, gr;
-      for (i = 0; i < 7; i++) {                      // the wash, a little off itself each time
+      var i, p, gr, k;
+      for (i = 0; i < 14; i++) {                     // the wash: many thin coats, each a little off and a little larger or smaller, so the edge is soft
         g.save();
-        g.translate(rnd(-0.9, 0.9), rnd(-0.9, 0.9));
+        k = rnd(0.9, 1.07);
+        g.translate(rnd(-1.5, 1.5), rnd(-1.5, 1.5));
+        g.scale(k, k);
         shape(w);
-        g.fillStyle = rgba(light, thin ? 0.13 : 0.17);
+        g.fillStyle = rgba(light, thin ? 0.075 : 0.095);
         g.fill();
         g.restore();
       }
-      shape(w);
       g.save();
-      g.clip();
+      g.globalCompositeOperation = 'source-atop';    // what follows only tints the wash: it keeps the wash's soft edge
       gr = g.createRadialGradient(tip[0], tip[1], 1, tip[0], tip[1], reach);   // pooled toward the tip, thin at the root
       gr.addColorStop(0, rgba(deep, thin ? 0.4 : 0.6));
       gr.addColorStop(0.5, rgba(col, thin ? 0.3 : 0.45));
@@ -942,21 +943,43 @@
       }
       g.fillStyle = 'rgba(255,255,255,0.2)';         // and a bloom where water ran back into it
       g.beginPath(); g.arc(tip[0] * 0.3 + rnd(-2, 2), tip[1] * 0.3 + rnd(-2, 2), rnd(3, 5), 0, TAU); g.fill();
+      for (i = 0; i < 3; i++) {                      // pigment gathers toward the edge as it dries: a soft band, not a line
+        g.save();
+        g.translate(rnd(-0.5, 0.5), rnd(-0.5, 0.5));
+        shape(w);
+        g.strokeStyle = rgba(deep, 0.1);
+        g.lineWidth = 2.6 - i * 0.7;
+        g.stroke();
+        g.restore();
+      }
       g.restore();
-      shape(w);
-      g.strokeStyle = rgba(deep, 0.34);              // the line pigment dries to at the edge
-      g.lineWidth = 0.9;
-      g.stroke();
     }
     g.translate(WING, WING);
     g.lineJoin = 'round';
     paint(HIND, [16, 13], 20, true);
     paint(FORE, [26, -24], 34, false);
+    /* and it bleeds: the painting, softened, with only a little of the sharp one left in it */
+    (function () {
+      var w = s.c.width, k = Math.max(2, Math.round(2.4 * DPR));
+      var keep = doc.createElement('canvas'), small = doc.createElement('canvas');
+      keep.width = keep.height = w;
+      keep.getContext('2d').drawImage(s.c, 0, 0);
+      small.width = small.height = Math.ceil(w / k);
+      small.getContext('2d').drawImage(s.c, 0, 0, small.width, small.height);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, w);
+      g.imageSmoothingEnabled = true;
+      g.globalAlpha = 0.85;
+      g.drawImage(small, 0, 0, w, w);
+      g.globalAlpha = 0.5;
+      g.drawImage(keep, 0, 0);
+      g.globalAlpha = 1;
+    })();
     return s;
   }
 
   /* A fairy, seen from above: a butterfly, with a soft light about it in its
-     note's colour. Its wings are drawn at `open` of their full width (0
+     note's colour and a bright point of it where the wings meet. Its wings are drawn at `open` of their full width (0
      shut, 1 spread), which is how a beating wing looks from over it. Between
      them one stroke of dark ink for a body, and two long feelers, each ending
      in a drop. `turn` is the way it faces. */
@@ -992,6 +1015,14 @@
       ctx.stroke();
       ctx.beginPath(); ctx.arc(side * 7.5, -18.5, 0.95, 0, TAU); ctx.fill();
     }
+    /* the bright point at its heart */
+    stamp(null, light, x, y, 0.3 * k, 0.3 * k, 0, alpha, true);
+    ctx.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#fffef6';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.9 * k, 0, TAU);
+    ctx.fill();
   }
 
   /* A frog, seen from above, in the note's colour, and as plain as the
