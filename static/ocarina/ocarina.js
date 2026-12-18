@@ -599,6 +599,10 @@
       g.fillStyle = rgba(col, alpha * 0.5);
       g.fill();
     }
+    /* pigment gathers where a wash stops: a darker line at the edge */
+    g.strokeStyle = rgba(col, alpha * 0.3);
+    g.lineWidth = 1.4;
+    g.stroke();
     /* roots, feeling their way out over the ground */
     for (i = 0; i < 4; i++) {
       side = i % 2 ? 1 : -1;
@@ -849,7 +853,7 @@
       x = sx + rnd(-0.16, 0.16) * W; s = rnd(10, 34) * wide;
       gr = g.createLinearGradient(0, 0, 0, H * 0.7);
       gr.addColorStop(0, 'rgba(236,255,248,0)');
-      gr.addColorStop(0.35, 'rgba(236,255,248,0.3)');
+      gr.addColorStop(0.35, 'rgba(236,255,248,0.2)');
       gr.addColorStop(1, 'rgba(236,255,248,0)');
       g.globalCompositeOperation = 'source-over';
       g.fillStyle = gr;
@@ -1011,7 +1015,60 @@
     g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'source-over';
 
+    finish(g);
     rand = keep;
+  }
+
+  /* What makes it paint and not drawing. Back-runs, where wet colour crept
+     into a drying wash and left a pale bloom with a hard rim; a few flicked
+     spots; then every edge bleeds a little into its neighbour, as wet washes
+     do; and last the pigment is made to lie unevenly, in clouds and in
+     grain, the way it settles into paper. */
+  function finish(g) {
+    var w = ground.width, h = ground.height, i, k, c, q, img, d, n, v;
+    var bloom = [[214, 240, 232], [196, 232, 214], [226, 240, 206]].map(function (col) { return makeBlob(col); });
+    for (i = 0; i < 12; i++) {
+      wash(g, bloom[i % bloom.length], rnd(0, W), rnd(0, H), rnd(0.3, 0.9), rnd(0.25, 0.7), rnd(0, TAU), rnd(0.1, 0.22), 'soft-light');
+    }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    for (i = 0; i < 70; i++) {
+      g.globalCompositeOperation = i % 3 ? 'multiply' : 'source-over';
+      g.fillStyle = i % 3 ? rgba([20, 84, 88], rnd(0.2, 0.5)) : rgba([222, 244, 226], rnd(0.2, 0.5));
+      g.beginPath();
+      g.arc(rnd(0, W), rnd(0, H), rnd(0.6, 2.4) * S, 0, TAU);
+      g.fill();
+    }
+
+    /* bleed: the whole painting, softened, laid half over itself */
+    k = Math.max(2, Math.round(3.5 * DPR));
+    c = doc.createElement('canvas');
+    c.width = Math.ceil(w / k); c.height = Math.ceil(h / k);
+    q = c.getContext('2d');
+    q.imageSmoothingEnabled = true;
+    q.drawImage(ground, 0, 0, c.width, c.height);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.imageSmoothingEnabled = true;
+    g.globalAlpha = 0.5;
+    g.drawImage(c, 0, 0, w, h);
+
+    /* granulation: coarse clouds, then finer ones, lightening here and deepening there */
+    [[90, 0.42], [24, 0.2]].forEach(function (lay) {
+      c = doc.createElement('canvas');
+      c.width = Math.ceil(W / lay[0]) + 2; c.height = Math.ceil(H / lay[0]) + 2;
+      q = c.getContext('2d');
+      img = q.createImageData(c.width, c.height); d = img.data;
+      for (n = 0; n < d.length; n += 4) {
+        v = 70 + rand() * 130;
+        d[n] = d[n + 1] = d[n + 2] = v; d[n + 3] = 255;
+      }
+      q.putImageData(img, 0, 0);
+      g.globalCompositeOperation = 'soft-light';
+      g.globalAlpha = lay[1];
+      g.drawImage(c, 1, 1, c.width - 2, c.height - 2, 0, 0, w, h);
+    });
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
   }
 
   /* The wood moves. Over the painting lies a clear layer drawn by a small
@@ -1182,7 +1239,7 @@
     for (i = 0; i < d.length; i += 4) {
       v = Math.random();
       d[i] = d[i + 1] = d[i + 2] = v < 0.5 ? 40 : 255;
-      d[i + 3] = Math.random() * 11;
+      d[i + 3] = Math.random() * 15;
     }
     g.putImageData(img, 0, 0);
     grain.style.backgroundImage = 'url(' + c.toDataURL() + ')';
@@ -1684,26 +1741,52 @@
 
     function isTouch() { return !!(touch && touch.matches); }
 
-    /* The body: a glazed sweet-potato ocarina, full at one end and drawn
-       out to a point at the other, with its mouthpiece standing up from the
-       gap between the sharps. It is one stretched drawing; ocarina.css sets
-       the holes on it. */
+    /* The body: a sweet-potato ocarina, full at one end and drawn out to a
+       point at the other, with its mouthpiece standing up from the gap
+       between the sharps. It is painted as the rest of the page is: a pale
+       under-wash, then cobalt laid over it that took unevenly, thinner in
+       places and gathered darker along the edge, with an outline that
+       wanders (the filters do that). It is one stretched drawing;
+       ocarina.css sets the holes on it. */
+    var BODY = 'M40,6 C200,-2 420,0 570,14 C596,17 613,28 613,44 C613,62 590,80 540,92 C420,119 240,129 110,127 C40,126 4,100 4,64 C4,28 18,8 40,6 Z';
+    var MOUTH = 'M184,16 L189,-22 Q212,-29 235,-22 L240,16 Z';
     box.innerHTML = '<svg class="keys-body" viewBox="0 0 620 130" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
       '<defs>' +
-      '<linearGradient id="oc-glaze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4fdc"/><stop offset="0.42" stop-color="#2531b6"/><stop offset="1" stop-color="#131a72"/></linearGradient>' +
-      '<linearGradient id="oc-band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#98a5b6"/><stop offset="0.42" stop-color="#f4f6f9"/><stop offset="1" stop-color="#8a96a8"/></linearGradient>' +
+      '<linearGradient id="oc-wash-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5566cc"/><stop offset="0.5" stop-color="#3d4bb4"/><stop offset="1" stop-color="#2c3794"/></linearGradient>' +
+      /* the edge wanders */
+      '<filter id="oc-edge" x="-4%" y="-40%" width="108%" height="170%" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.014 0.035" numOctaves="2" seed="5" result="warp"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>' +
+      '</filter>' +
+      /* the edge wanders, and the pigment lies in clouds and specks */
+      '<filter id="oc-wash" x="-4%" y="-40%" width="108%" height="170%" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.014 0.035" numOctaves="2" seed="5" result="warp"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G" result="shape"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="9" result="cloud"/>' +
+      '<feColorMatrix in="cloud" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.85 1.36" result="thin"/>' +
+      '<feComposite in="shape" in2="thin" operator="in" result="washed"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="14" result="grain"/>' +
+      '<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.5 1.2" result="specks"/>' +
+      '<feComposite in="washed" in2="specks" operator="in"/>' +
+      '</filter>' +
       '</defs>' +
-      '<g transform="translate(212 12) rotate(-7) scale(1.3) translate(-212 -12)">' +
-      '<path d="M184,16 L189,-22 Q212,-29 235,-22 L240,16 Z" fill="url(#oc-glaze)"/>' +
-      '<rect x="187.6" y="-12" width="48.8" height="10" fill="url(#oc-band)"/>' +
-      '<path d="M196,-7 l4,-4 4,4 -4,4z M208,-7 l4,-4 4,4 -4,4z M220,-7 l4,-4 4,4 -4,4z" fill="#566377" opacity="0.55"/>' +
-      '<path d="M194,-20 Q212,-25 230,-20" fill="none" stroke="#fff" stroke-width="2" opacity="0.5"/>' +
+      '<g filter="url(#oc-edge)">' +
+      '<g transform="translate(212 12) rotate(-7) scale(1.3) translate(-212 -12)"><path d="' + MOUTH + '" fill="#c3cdee"/></g>' +
+      '<path d="' + BODY + '" fill="#c3cdee"/>' +
       '</g>' +
-      '<path d="M40,6 C200,-2 420,0 570,14 C596,17 613,28 613,44 C613,62 590,80 540,92 C420,119 240,129 110,127 C40,126 4,100 4,64 C4,28 18,8 40,6 Z" fill="url(#oc-glaze)"/>' +
-      '<path d="M10,84 C36,116 84,127 110,127 C240,129 420,119 540,92 C572,84 598,70 609,54 C588,76 520,92 400,105 C260,118 88,120 10,84 Z" fill="#090d44" opacity="0.5"/>' +
-      '<path d="M84,52 C150,49 240,47 330,46 C337,46 338,50 331,51 C240,54 150,58 86,60 C78,60 77,53 84,52 Z" fill="#fff" opacity="0.6"/>' +
-      '<path d="M46,13 C58,10 74,9 88,9 C70,13 52,20 38,32 C34,24 38,16 46,13 Z" fill="#fff" opacity="0.5"/>' +
-      '<path d="M586,24 C598,28 606,36 606,45 C600,37 592,31 582,28 Z" fill="#fff" opacity="0.5"/>' +
+      '<g filter="url(#oc-wash)">' +
+      '<g transform="translate(212 12) rotate(-7) scale(1.3) translate(-212 -12)">' +
+      '<path d="' + MOUTH + '" fill="url(#oc-wash-fill)"/>' +
+      '<rect x="187.6" y="-12" width="48.8" height="9" fill="#d9deea"/>' +
+      '<path d="M196,-7.5 l4,-4 4,4 -4,4z M208,-7.5 l4,-4 4,4 -4,4z M220,-7.5 l4,-4 4,4 -4,4z" fill="#6e7a96" opacity="0.5"/>' +
+      '</g>' +
+      '<path d="' + BODY + '" fill="url(#oc-wash-fill)"/>' +
+      /* where the wash dried last: deeper underneath, and a dark line round the rim */
+      '<path d="M10,84 C36,116 84,127 110,127 C240,129 420,119 540,92 C572,84 598,70 609,54 C588,76 520,92 400,105 C260,118 88,120 10,84 Z" fill="#1c2478" opacity="0.4"/>' +
+      '<path d="' + BODY + '" fill="none" stroke="#1c2478" stroke-width="2.5" opacity="0.45"/>' +
+      /* and where a wet brush lifted a little of it off again */
+      '<ellipse cx="190" cy="38" rx="150" ry="16" fill="#eef1ff" opacity="0.16"/>' +
+      '</g>' +
       '</svg>';
 
     allKeys.forEach(function (def) {
