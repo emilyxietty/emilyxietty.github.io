@@ -980,9 +980,9 @@
 
   /* A fairy, seen from above: a butterfly, with a soft light about it in its
      note's colour and a bright point of it where the wings meet. Its wings are drawn at `open` of their full width (0
-     shut, 1 spread), which is how a beating wing looks from over it. Between
-     them one stroke of dark ink for a body, and two long feelers, each ending
-     in a drop. `turn` is the way it faces. */
+     shut, 1 spread), which is how a beating wing looks from over it. It has
+     no body but the light, and two long feelers in ink, each ending in a
+     drop. `turn` is the way it faces. */
   function fairy(x, y, k, turn, open, pig, alpha, light) {
     var b = wings[pig] || (wings[pig] = makeWings(pig)), side, w = 0.22 + 0.78 * open;
     var dark = rgba(mix(PIGMENTS[pig], [28, 30, 60], 0.72), 1);
@@ -1002,18 +1002,13 @@
     ctx.fillStyle = dark;
     ctx.strokeStyle = dark;
     ctx.lineCap = 'round';
-    ctx.beginPath();                                 // the body: a stroke, fullest near the head
-    ctx.moveTo(0, -5.5);
-    ctx.quadraticCurveTo(1.5, -1, 0.3, 11);
-    ctx.quadraticCurveTo(-1.5, -1, 0, -5.5);
-    ctx.fill();
     ctx.lineWidth = 0.5;
-    for (side = -1; side <= 1; side += 2) {          // feelers
+    for (side = -1; side <= 1; side += 2) {          // feelers, out from the light
       ctx.beginPath();
-      ctx.moveTo(side * 0.3, -5);
-      ctx.quadraticCurveTo(side * 1.5, -13, side * 7.5, -18.5);
+      ctx.moveTo(side * 0.6, -2.4);
+      ctx.quadraticCurveTo(side * 1.6, -11, side * 7, -16.5);
       ctx.stroke();
-      ctx.beginPath(); ctx.arc(side * 7.5, -18.5, 0.95, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(side * 7, -16.5, 0.9, 0, TAU); ctx.fill();
     }
     /* the bright point at its heart */
     stamp(null, light, x, y, 0.3 * k, 0.3 * k, 0, alpha, true);
@@ -1286,8 +1281,8 @@
         m.turn += Math.atan2(Math.sin(r - m.turn), Math.cos(r - m.turn)) * 0.2;
       }
       m.px = lx; m.py = ly;
-      fairy(lx, ly, m.k * 1.7, m.turn, open, m.pig, fade(t, m.life, 0.25, m.away / m.life), m.glow);
-      ly += 40 * m.k;
+      fairy(lx, ly, m.k * 1.2, m.turn, open, m.pig, fade(t, m.life, 0.25, m.away / m.life), m.glow);
+      ly += 30 * m.k;
 
     } else if (m.kind === 'frog') {
       /* on one lily pad, one leap to another, a sit, and it fades: never in the water */
