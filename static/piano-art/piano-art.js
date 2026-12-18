@@ -6,8 +6,11 @@
  * One octave and a little more lies on the home row: a to l are the white
  * notes from C up to the D above the next C, and their sharps are on the row
  * above them (w e, t y u, o p), as a piano's black keys sit above the white.
- * The number keys 1 to 7 choose the octave; 4 puts middle C under a. Holding
- * shift turns the keys into a drum kit, and caps lock keeps it that way.
+ * The number keys 1 to 7 choose the octave; 4 puts middle C under a. The
+ * keys can sound three ways: z makes them a piano, x a drum kit (beats), and
+ * c an ocarina, whose notes sing for as long as a key is held. Holding shift
+ * also turns them into the drum kit for as long as it is held, and caps lock
+ * keeps it that way.
  * While the mouse is moving, typed notes land (and sound) where it is.
  * Each mark carries its note in pen (f5, c#4), and each note has its own
  * colour. Touch and mouse on the water play the white notes: left to right
@@ -68,6 +71,18 @@
   var OCT_MIN = 1, OCT_MAX = 7;
   var octave = 4;        // the octave the home row plays: 4 is middle C under a
   var onOctave = null;   // the keyboard on screen asks to be told when it changes
+
+  /* what the keys sound: the piano, the drum kit, or an ocarina. z, x and c
+     choose, and so do the three words above the keyboard */
+  var MODES = [['piano', 'z'], ['beats', 'x'], ['ocarina', 'c']];
+  var mode = 'piano';
+  var onMode = null;     // the keyboard on screen asks to be told when it changes
+
+  function setMode(m) {
+    if (m === mode) return;
+    mode = m;
+    if (onMode) onMode();
+  }
   var MAX_MARKS = 70;
 
   var byCode = {};       // KeyboardEvent.code -> key
@@ -1097,7 +1112,7 @@
 
   /* ─── the sound: a soft, felted piano with the pedal down ──────── */
 
-  var ac = null, bus = null, dry = null, wave = null;
+  var ac = null, bus = null, dry = null, wave = null, reed = null;
 
   function audio() {
     if (ac) {
@@ -1152,6 +1167,8 @@
     var re = new Float32Array([0, 0, 0, 0, 0, 0, 0]);
     var im = new Float32Array([0, 1, 0.42, 0.16, 0.08, 0.035, 0.015]);
     wave = ac.createPeriodicWave(re, im);
+    /* an ocarina is nearly a pure tone: the note itself and only a breath of the two above it */
+    reed = ac.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, 0.07, 0.13, 0.025, 0.02]));
 
     if (ac.state === 'suspended') ac.resume();
     return ac;
@@ -1219,7 +1236,83 @@
     a.onended = function () { lp.disconnect(); };
   }
 
-  /* ─── beats: with shift held the keys are percussion ───────────── */
+  /* The ocarina: one blown note. It starts with a puff of breath and a pitch
+     that rises into tune, wavers a little once it has settled, and goes on
+     until it is let go (`stop`), or the breath runs out. Even the shortest
+     tap sings for a quarter of a second. */
+  var BREATH = 7;        // seconds a held note lasts
+
+  function blow(midi, pan) {
+    if (!audio()) return null;
+    var t = ac.currentTime;
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var u = clamp((midi - 48) / 48, 0, 1);           // 0 low, 1 high
+    var peak = 0.38 - 0.18 * u;
+    var done = false;
+
+    var body = ac.createGain();
+    body.gain.setValueAtTime(0, t);
+    body.gain.linearRampToValueAtTime(peak, t + 0.055);
+    body.gain.setTargetAtTime(peak * 0.78, t + 0.055, 0.5);
+
+    var o = ac.createOscillator();
+    o.setPeriodicWave(reed);
+    o.frequency.setValueAtTime(f * 0.982, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+
+    /* the waver comes in once the note has settled */
+    var lfo = ac.createOscillator(), depth = ac.createGain();
+    lfo.frequency.value = 4.8 + Math.random() * 0.8;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.setValueAtTime(0, t + 0.28);
+    depth.gain.linearRampToValueAtTime(9, t + 1);    // cents either way
+    lfo.connect(depth);
+    depth.connect(o.detune);
+
+    /* breath: a puff as the note starts, then only a little air under it */
+    var air = ac.createBufferSource();
+    air.buffer = breath();
+    air.loop = true;
+    var band = ac.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = Math.min(f * 2, 9000);
+    band.Q.value = 0.9;
+    var puff = ac.createGain();
+    puff.gain.setValueAtTime(0, t);
+    puff.gain.linearRampToValueAtTime(peak * 0.3, t + 0.02);
+    puff.gain.setTargetAtTime(peak * 0.045, t + 0.025, 0.07);
+
+    var end = ac.createGain();
+    end.gain.value = 1;
+    o.connect(body);
+    body.connect(end);
+    air.connect(band);
+    band.connect(puff);
+    puff.connect(end);
+    out(end, pan);
+    o.start(t);
+    lfo.start(t);
+    air.start(t, Math.random() * 0.5);
+
+    function stop() {
+      if (done) return;
+      done = true;
+      win.clearTimeout(timer);
+      var at = Math.max(ac.currentTime, t + 0.24);
+      end.gain.setValueAtTime(1, at);
+      end.gain.setTargetAtTime(0, at, 0.085);
+      o.stop(at + 0.8);
+      lfo.stop(at + 0.8);
+      air.stop(at + 0.8);
+      o.onended = function () { end.disconnect(); };
+    }
+    var timer = win.setTimeout(stop, BREATH * 1000);
+    return { stop: stop };
+  }
+
+  function hush(voice) { if (voice && voice.stop) voice.stop(); }
+
+  /* ─── beats: the keys as percussion ────────────────────────────── */
 
   /* which drum each key is: the kit along the home row, the hand percussion
      on the row above (WHITE_KIT and SHARP_KIT, by the keys) */
@@ -1236,16 +1329,19 @@
   }
 
   var hiss = null;       // a second of white noise, shared by everything that hisses
-  function noise(t, len) {
-    var n, d, i, src;
+  function breath() {
+    var n, d, i;
     if (!hiss) {
       n = ac.sampleRate;
       hiss = ac.createBuffer(1, n, n);
       d = hiss.getChannelData(0);
       for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     }
-    src = ac.createBufferSource();
-    src.buffer = hiss;
+    return hiss;
+  }
+  function noise(t, len) {
+    var src = ac.createBufferSource();
+    src.buffer = breath();
     src.loop = true;
     src.start(t, Math.random());
     src.stop(t + len + 0.05);
@@ -1331,19 +1427,28 @@
 
   /* ─── playing ──────────────────────────────────────────────────── */
 
-  /* `beats`: play the key as percussion instead of as a note (true, or the beat itself) */
+  /* shift, or caps lock, makes any key a beat for as long as it is on */
+  function drums(e) {
+    return mode === 'beats' || e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock'));
+  }
+
+  /* `beats`: play the key as percussion instead of as a note (true, or the
+     beat itself). An ocarina's note is handed back, so it can be let go. */
   function note(key, x, y, beats) {
-    var beat = beats === true ? beatOf(key) : beats || null;
+    var beat = beats === true ? beatOf(key) : beats || null, voice = null;
     resize();                                   // no-op unless the size changed unnoticed
     var pan = clamp((x / W - 0.5) * 1.4, -0.7, 0.7);
     if (beat) drum(beat.drum, key.midi, pan);
-    else if (key.midi != null) play(key.midi, pan);
+    else if (key.midi == null) voice = null;
+    else if (mode === 'ocarina') voice = blow(key.midi, pan);
+    else play(key.midi, pan);
     spawn(key, x, y, beat);
     kick();
     if (!played) {
       played = true;
       if (hint) hint.classList.add('is-gone');
     }
+    return voice;
   }
 
   /* Notes played together do not land on top of one another: a new one is
@@ -1397,12 +1502,11 @@
     return [clamp(mouse.x + rnd(-j, j), 0, W), clamp(mouse.y + rnd(-j, j), 0, H)];
   }
 
-  var held = {};       // key code -> true while it is down
-  var fingers = {};    // pointer id -> the note under it
+  var held = {};       // key code -> the note it is holding (or true), while it is down
+  var fingers = {};    // pointer id -> { midi, voice } of the note under it
 
   function release(code) {
-    var v = held[code];
-    if (v && v.stop) v.stop();
+    hush(held[code]);
     delete held[code];
   }
 
@@ -1413,21 +1517,25 @@
       setOctave(+e.code.charAt(5));
       return;
     }
+    /* z, x and c choose what the keys sound */
+    if (e.code === 'KeyZ' || e.code === 'KeyX' || e.code === 'KeyC') {
+      setMode(e.code === 'KeyZ' ? 'piano' : e.code === 'KeyX' ? 'beats' : 'ocarina');
+      return;
+    }
     var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null;
     if (!def || held[e.code]) return;
     var key = noteOf(def, octave);
     e.preventDefault();
     resize();
     var p = apart(placeOf(key), key);
-    /* shift makes it a beat; caps lock keeps the drums out until it is turned off */
-    note(key, p[0], p[1], e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
-    held[e.code] = true;
+    held[e.code] = note(key, p[0], p[1], drums(e)) || true;
   });
 
   win.addEventListener('keyup', function (e) { release(e.code); });
 
   win.addEventListener('blur', function () {
     Object.keys(held).forEach(release);
+    Object.keys(fingers).forEach(function (id) { hush(fingers[id].voice); });
     fingers = {};
   });
 
@@ -1439,22 +1547,26 @@
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     var p = pointerXY(e), key = keyAt(p[0], p[1]);
-    fingers[e.pointerId] = key.midi;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     e.preventDefault();
-    note(key, p[0], p[1], e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+    fingers[e.pointerId] = { midi: key.midi, voice: note(key, p[0], p[1], drums(e)) };
   });
 
-  /* drag a finger through the water: each new note it reaches plays */
+  /* drag a finger through the water: each new note it reaches plays, taking over from the last */
   canvas.addEventListener('pointermove', function (e) {
-    if (!fingers.hasOwnProperty(e.pointerId)) return;
+    var f = fingers.hasOwnProperty(e.pointerId) ? fingers[e.pointerId] : null;
+    if (!f) return;
     var p = pointerXY(e), key = keyAt(p[0], p[1]);
-    if (key.midi === fingers[e.pointerId]) return;
-    fingers[e.pointerId] = key.midi;
-    note(key, p[0], p[1]);
+    if (key.midi === f.midi) return;
+    hush(f.voice);
+    f.midi = key.midi;
+    f.voice = note(key, p[0], p[1], mode === 'beats');
   });
 
-  function lift(e) { delete fingers[e.pointerId]; }
+  function lift(e) {
+    if (fingers.hasOwnProperty(e.pointerId)) hush(fingers[e.pointerId].voice);
+    delete fingers[e.pointerId];
+  }
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
 
@@ -1487,16 +1599,20 @@
      it above its note, typing lights the key up, it can be clicked, and the
      octaves 1 to 7 are listed above it with the current one marked. On a
      phone or tablet the letters are left off, a finger can slide along the
-     keys, a slider chooses the octave, and the word "beats" turns the keys
-     into the drum kit, since there is no shift to hold. piano-art.css lays
-     out both. */
+     keys, and a slider chooses the octave. Beside the octaves (above them on
+     a phone) are the three sounds, piano, beats and ocarina, with the one in
+     use marked; on a computer each has its letter, z, x or c.
+     piano-art.css lays out both. */
   function buildKeys() {
     var touch = win.matchMedia && win.matchMedia('(hover: none) and (pointer: coarse)');
     var SHORT = { snare: 'snr', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom', crash: 'crsh', shaker: 'shk', congalow: 'cga', congahigh: 'cga' };
     var box = doc.createElement('div'), row = doc.createElement('div'), bar = doc.createElement('div');
-    var mode = doc.createElement('button'), nums = doc.createElement('div'), slide = doc.createElement('label');
+    var sounds = doc.createElement('div'), nums = doc.createElement('div'), slide = doc.createElement('label');
     var range = doc.createElement('input'), readout = doc.createElement('span');
-    var beats = false, down = {}, all = [], byCh = {}, i, b;
+    var shift = false, down = {}, sung = {}, all = [], byCh = {}, i, b;
+
+    /* the keys show drums while they would play them: in beats, or with shift held */
+    function beats() { return mode === 'beats' || shift; }
 
     function isTouch() { return !!(touch && touch.matches); }
 
@@ -1549,20 +1665,22 @@
     function label() {
       all.forEach(function (e) {
         var key = noteOf(e.def, octave);
-        e.lastChild.textContent = beats ? SHORT[e.def.drum] || e.def.drum : key.label;
-        e.setAttribute('aria-label', (beats ? LABEL[e.def.drum] : key.label) + ' (' + e.def.ch + ')');
+        e.lastChild.textContent = beats() ? SHORT[e.def.drum] || e.def.drum : key.label;
+        e.setAttribute('aria-label', (beats() ? LABEL[e.def.drum] : key.label) + ' (' + e.def.ch + ')');
       });
       for (i = 0; i < nums.children.length; i++) {
         nums.children[i].setAttribute('aria-pressed', nums.children[i].value === String(octave) ? 'true' : 'false');
       }
       range.value = octave;
       readout.textContent = 'octave ' + octave;
+      for (i = 0; i < sounds.children.length; i++) {
+        sounds.children[i].setAttribute('aria-pressed', sounds.children[i].value === mode ? 'true' : 'false');
+      }
+      box.classList.toggle('is-beats', beats());
     }
-    function setBeats(on) {
-      if (on === beats) return;
-      beats = on;
-      mode.setAttribute('aria-pressed', on ? 'true' : 'false');
-      box.classList.toggle('is-beats', on);
+    function setShift(on) {
+      if (on === shift) return;
+      shift = on;
       label();
     }
 
@@ -1571,14 +1689,32 @@
     row.className = 'keys-row';
     box.appendChild(row);
 
-    /* above the keys: the octaves (numbers on a computer, a slider on a
-       phone), and the word that turns the keys into drums */
+    /* above the keys: what they sound (piano, beats or ocarina), and the
+       octaves (numbers on a computer, a slider on a phone) */
     bar.className = 'keys-bar';
-    mode.type = 'button';
-    mode.className = 'keys-mode';
-    mode.textContent = 'beats';
-    mode.setAttribute('aria-pressed', 'false');
-    mode.addEventListener('click', function () { setBeats(!beats); });
+    sounds.className = 'keys-sounds';
+    sounds.setAttribute('role', 'group');
+    sounds.setAttribute('aria-label', 'sound');
+    MODES.forEach(function (m) {
+      var word = doc.createElement('button'), letter = doc.createElement('span');
+      word.type = 'button';
+      word.value = m[0];
+      letter.className = 'keys-letter';
+      letter.textContent = m[1];                     // the computer key that chooses it
+      word.appendChild(letter);
+      word.appendChild(doc.createTextNode(m[0]));
+      word.setAttribute('aria-label', m[0] + ' (' + m[1] + ')');
+      sounds.appendChild(word);
+    });
+    sounds.addEventListener('click', function (e) {
+      var word = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (word) { setMode(word.value); word.blur(); }
+    });
+    onMode = function () {
+      /* a held ocarina note does not outlive the ocarina */
+      Object.keys(sung).forEach(function (id) { hush(sung[id]); delete sung[id]; });
+      label();
+    };
 
     nums.className = 'keys-octaves';
     nums.setAttribute('role', 'group');
@@ -1603,7 +1739,7 @@
     slide.appendChild(readout);
     slide.appendChild(range);
 
-    bar.appendChild(mode);
+    bar.appendChild(sounds);
     bar.appendChild(nums);
     bar.appendChild(slide);
     onOctave = label;
@@ -1613,18 +1749,21 @@
       var hit = doc.elementFromPoint(e.clientX, e.clientY);
       return hit && hit.closest ? hit.closest('.key') : null;
     }
+    /* a key sounds once when it is pressed; an ocarina's note lasts while it is held */
     function press(id, target, e) {
       var was = down[id], key, p;
       if (was === target) return;
       if (was) was.classList.remove('is-down');
+      hush(sung[id]);
+      delete sung[id];
       down[id] = target;
       if (!target) return;
       target.classList.add('is-down');
       key = noteOf(target.def, octave);
       p = apart(homeOf(key), key);
       /* with a mouse, shift (or caps lock) makes it a beat, as it does when typing */
-      if (!isTouch()) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
-      note(key, p[0], p[1], beats);
+      if (!isTouch()) setShift(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      sung[id] = note(key, p[0], p[1], beats());
     }
     row.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1637,7 +1776,9 @@
     });
     function lift(e) {
       if (down[e.pointerId]) down[e.pointerId].classList.remove('is-down');
+      hush(sung[e.pointerId]);
       delete down[e.pointerId];
+      delete sung[e.pointerId];
     }
     row.addEventListener('pointerup', lift);
     row.addEventListener('pointercancel', lift);
@@ -1645,14 +1786,16 @@
     /* typing lights the key it plays, and holding shift shows the drums */
     function typed(e, on) {
       var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = def ? byCh[def.ch] : null;
-      if (!isTouch()) setBeats(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
+      if (!isTouch()) setShift(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
       if (el && !e.metaKey && !e.ctrlKey && !e.altKey) el.classList.toggle('is-down', on);
     }
     win.addEventListener('keydown', function (e) { typed(e, true); });
     win.addEventListener('keyup', function (e) { typed(e, false); });
     win.addEventListener('blur', function () {
       all.forEach(function (e) { e.classList.remove('is-down'); });
-      if (!isTouch()) setBeats(false);
+      Object.keys(sung).forEach(function (id) { hush(sung[id]); });
+      sung = {}; down = {};
+      if (!isTouch()) setShift(false);
     });
 
     doc.body.appendChild(box);

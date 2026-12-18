@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
     <link rel="stylesheet" href="../css/header.css?v=2">
-    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=10">
+    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=11">
 </head>
 
 <body>
 
     <!-- the whole page is the instrument: static/piano-art/piano-art.js paints every note here -->
-    <canvas id="paper" role="img" aria-label="a sheet of water. play the keys a to l, or the keyboard at the bottom, to sound a note and leave a mark. the number keys choose the octave, and shift turns the keys into drums."></canvas>
+    <canvas id="paper" role="img" aria-label="a sheet of water. play the keys a to l, or the keyboard at the bottom, to sound a note and leave a mark. the number keys choose the octave, and z, x and c choose a piano, drums or an ocarina."></canvas>
     <div class="grain" aria-hidden="true"></div>
 
     <!-- the same on every inner page: css/header.css -->
@@ -33,16 +33,10 @@
         </nav>
     </header>
 
-    <!-- the two ways to make music -->
-    <p class="swap">
-        <a href="./music.html" aria-current="page">piano</a>
-        <a href="./ocarina.html">ocarina</a>
-    </p>
-
     <h1 class="sr-only">make music</h1>
 
     <p class="hint" id="hint">
-        <span class="hint-keys">play a to l · numbers change the octave · shift for beats</span>
+        <span class="hint-keys">play a to l · numbers change the octave · z x c change the sound</span>
         <span class="hint-touch">play the keys, or tap the water</span>
     </p>
 
@@ -56,11 +50,12 @@
             <div class="help-keys"><dt>a to l</dt><dd>the white notes, from c up to the d above the next c</dd></div>
             <div class="help-keys"><dt>w e · t y u · o p</dt><dd>the sharps, each above and between the two notes it sits between</dd></div>
             <div class="help-keys"><dt>1 to 7</dt><dd>choose the octave. 4 puts middle c under a</dd></div>
-            <div class="help-keys"><dt>shift</dt><dd>hold for beats: every key becomes a drum. caps lock keeps them on</dd></div>
+            <div class="help-keys"><dt>z x c</dt><dd>what the keys sound: z a piano, x beats (every key a drum), c an ocarina, whose notes last as long as a key is held</dd></div>
+            <div class="help-keys"><dt>shift</dt><dd>hold for beats without leaving the piano or the ocarina. caps lock keeps them on</dd></div>
             <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click the keys, or click and drag on the water</dd></div>
             <div class="help-touch"><dt>the keys</dt><dd>a piano along the bottom. slide a finger to run along it</dd></div>
             <div class="help-touch"><dt>the slider</dt><dd>chooses the octave, 1 to 7. 4 starts on middle c</dd></div>
-            <div class="help-touch"><dt>beats</dt><dd>turns the keys into drums, and back</dd></div>
+            <div class="help-touch"><dt>piano · beats · ocarina</dt><dd>what the keys sound. beats makes every key a drum; an ocarina's note lasts as long as its key is held</dd></div>
             <div class="help-touch"><dt>the water</dt><dd>tap or drag for white notes. left to right goes up, and the top half is an octave higher</dd></div>
             <div><dt>on the water</dt><dd>white notes are koi, sharps are lily pads, a beat is a ring with the drum's name</dd></div>
         </dl>
@@ -71,7 +66,7 @@
     </noscript>
 
     <script src="../js/header.js?v=1"></script>
-    <script src="../static/piano-art/piano-art.js?v=12"></script>
+    <script src="../static/piano-art/piano-art.js?v=13"></script>
 </body>
 
 </html>
