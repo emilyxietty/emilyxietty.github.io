@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>forest ocarina · emily xie</title>
+    <meta name="description" content="An ocarina to play in a painted wood. Every note is a fairy light or a blossom among the trees.">
+    <meta name="theme-color" content="#1f5f66">
+
+    <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
+    <link rel="stylesheet" href="../css/header.css?v=2">
+    <link rel="stylesheet" href="../static/ocarina/ocarina.css?v=1">
+</head>
+
+<body>
+
+    <!-- the whole page is the instrument: static/ocarina/ocarina.js paints the wood and every note in it -->
+    <canvas id="paper" role="img" aria-label="a clearing in a wood. play the keys a to l, or the ocarina at the bottom, to sound a note and send up a light. the number keys choose the octave, and shift turns the keys into drums."></canvas>
+    <div class="grain" aria-hidden="true"></div>
+
+    <!-- the same on every inner page: css/header.css -->
+    <header class="site-head">
+        <a class="site-name" href="../index.html">emily xie</a>
+        <nav class="site-nav" aria-label="pages">
+            <a href="./resume.html">resume</a>
+            <a href="./ghiblify.html">ghiblify</a>
+            <a href="./music.html" aria-current="page">make music</a>
+        </nav>
+    </header>
+
+    <!-- the two ways to make music -->
+    <p class="swap">
+        <a href="./music.html">piano</a>
+        <a href="./ocarina.html" aria-current="page">ocarina</a>
+    </p>
+
+    <h1 class="sr-only">forest ocarina</h1>
+
+    <p class="hint" id="hint">
+        <span class="hint-keys">play a to l, and hold · numbers change the octave · shift for beats</span>
+        <span class="hint-touch">play the ocarina, or touch the wood</span>
+    </p>
+
+    <!-- how to play: opened by the "?" (or the ? key) -->
+    <button type="button" class="help-btn" id="help-btn" aria-label="how to play" aria-expanded="false" aria-controls="help">?</button>
+
+    <section class="help" id="help" aria-label="how to play" hidden>
+        <h2>how to play</h2>
+
+        <dl>
+            <div class="help-keys"><dt>a to l</dt><dd>the white notes, from c up to the d above the next c. a note sings for as long as its key is held</dd></div>
+            <div class="help-keys"><dt>w e · t y u · o p</dt><dd>the sharps, each above and between the two notes it sits between</dd></div>
+            <div class="help-keys"><dt>1 to 7</dt><dd>choose the octave. it starts on 5</dd></div>
+            <div class="help-keys"><dt>shift</dt><dd>hold for beats: every key becomes a drum. caps lock keeps them on</dd></div>
+            <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click the holes, or click and drag in the wood</dd></div>
+            <div class="help-touch"><dt>the ocarina</dt><dd>a large hole for each white note, a small one above for each sharp. hold a hole to hold its note, slide to run along them</dd></div>
+            <div class="help-touch"><dt>the slider</dt><dd>chooses the octave, 1 to 7. it starts on 5</dd></div>
+            <div class="help-touch"><dt>beats</dt><dd>turns the holes into drums, and back</dd></div>
+            <div class="help-touch"><dt>the wood</dt><dd>touch or drag for white notes. left to right goes up, and the top half is an octave higher</dd></div>
+            <div><dt>in the wood</dt><dd>white notes are fairies, sharps are blossoms, a beat is a ring with the drum's name</dd></div>
+        </dl>
+    </section>
+
+    <noscript>
+        <p class="hint">this page needs javascript to play.</p>
+    </noscript>
+
+    <script src="../js/header.js?v=1"></script>
+    <script src="../static/ocarina/ocarina.js?v=1"></script>
+</body>
+
+</html>
