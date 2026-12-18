@@ -55,6 +55,9 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     in it that can be steered. The river also has reeds, a frog on
     lily pads and drifting petals (`settle` in `river.js`), and
     each workplace has its logo (`images/logos/`, from Wikimedia Commons).
+    The koi speaks every few seconds in a watercolour speech bubble; an
+    element with `data-says="..."` gives it a line to say as it swims in
+    beside that part of the page.
   - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
     on plain water, styled inline, with links to the Web Store and GitHub.
   - `music.html` (`static/piano-art/`): a piano that paints; every key

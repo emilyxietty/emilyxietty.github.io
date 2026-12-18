@@ -14,8 +14,9 @@
  * The fish is steered with the arrow keys or w a s d, with the keys on
  * screen (.keys), or by tapping the water. Swimming it down the river takes
  * the page with it; scrolling the page any other way, and the fish swims
- * along to keep up. Now and then it has something to say (LINES, below),
- * and it says one when it is tapped.
+ * along to keep up. Every few seconds it has something to say, in a speech
+ * bubble (LINES, below; and a line of its own beside some parts of the
+ * resume, set there with `data-says`), and it says one when it is tapped.
  *
  * It has company: reeds on the banks, lily pads with a frog that hops
  * between them (and plops into the water when tapped), and petals drifting
@@ -654,17 +655,88 @@
 
   /* ─── what the fish says ───────────────────────────────────────── */
 
-  // Now and then, a few words written out beside it, a letter at a time, in
-  // plain type with no bubble. They stay a moment and fade.
+  // Every few seconds, a few words written out beside it, a letter at a
+  // time, in a speech bubble painted as a pale wash. They stay a moment and
+  // fade. Some parts of the resume have a line of their own, which it says as
+  // it swims in beside them: an element there carries it in `data-says`.
   var LINES = ["i'm free!", 'am i nemo?', 'emily is one in a krillion!'];
-  var said = null, lastLine = -1, nextLine = 5;       // the first comes soon after the page opens
+  var said = null, lastLine = -1, nextLine = 4;       // the first comes soon after the page opens
+  var zones = [], zone = null;                         // where it has something particular to say, and which it is in
 
-  function speak() {
-    var i = Math.floor(Math.random() * LINES.length);
-    if (LINES.length > 1 && i === lastLine) i = (i + 1) % LINES.length;
-    lastLine = i;
-    said = { text: LINES[i], t: clock, rows: null, B: 0 };
-    nextLine = clock + 11 + Math.random() * 8;
+  function speak(text) {
+    var i;
+    if (!text) {
+      i = Math.floor(Math.random() * LINES.length);
+      if (LINES.length > 1 && i === lastLine) i = (i + 1) % LINES.length;
+      lastLine = i;
+      text = LINES[i];
+    }
+    said = { text: text, t: clock, rows: null, B: 0, wide: 0, seed: Math.random() * 100 };
+    nextLine = clock + 5.5 + Math.random() * 3.5;
+  }
+
+  // the stretches of river that run beside the parts of the page with something to say
+  function mapZones() {
+    var top = river.getBoundingClientRect().top, list = [], last;
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-says]'), function (el) {
+      var r = el.getBoundingClientRect(), text = el.getAttribute('data-says');
+      if (!r.height || !text) return;
+      last = list[list.length - 1];
+      if (last && last.text === text && r.top - top - last.bottom < 80) last.bottom = r.bottom - top;   // neighbours that say the same are one stretch
+      else list.push({ text: text, top: r.top - top, bottom: r.bottom - top });
+    });
+    zones = list;
+  }
+
+  // it says a place's line once, on coming in beside it
+  function notice() {
+    var i, z = null;
+    for (i = 0; i < zones.length; i++) if (fish.y > zones[i].top - 6 && fish.y < zones[i].bottom) z = zones[i];
+    if (z === zone) return;
+    zone = z;
+    if (z) speak(z.text);
+  }
+
+  // A speech bubble in watercolour: a rounded shape that is not quite regular,
+  // filled with a few thin coats of pale paint a little off each other, with
+  // the water's own colour gathered faintly at its edge, and a small tail
+  // toward the fish. `seed` keeps one bubble the same from frame to frame.
+  function bubble(cx, cy, w, h, to, seed, alpha) {
+    var pts = [], n = 30, rx = w / 2 + 12, ry = h / 2 + 9, i, th, c, sn, k, down = to.y > cy;
+    var bx = clamp(to.x, cx - rx * 0.55, cx + rx * 0.55), by = cy + (down ? 1 : -1) * ry * 0.9;
+    var len = clamp(Math.abs(to.y - by), 4, 11), tx = bx + clamp(to.x - bx, -6, 6), ty = by + (down ? len : -len);
+    for (i = 0; i < n; i++) {
+      th = i / n * TAU; c = Math.cos(th); sn = Math.sin(th);
+      k = 1 + 0.05 * Math.sin(th * 3 + seed) + 0.035 * Math.sin(th * 5 + seed * 2.3);
+      pts.push({ x: cx + (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), 0.6) * rx * k, y: cy + (sn < 0 ? -1 : 1) * Math.pow(Math.abs(sn), 0.6) * ry * k });
+    }
+    function tail() {
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by - (down ? 3 : -3));
+      ctx.quadraticCurveTo(bx - 1, by + (down ? 2 : -2), tx, ty);
+      ctx.quadraticCurveTo(bx + 2, by + (down ? 1 : -1), bx + 6, by - (down ? 3 : -3));
+      ctx.closePath();
+    }
+    ctx.save();
+    for (i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.translate(Math.sin(seed * (i + 1) * 1.7) * 1.6, Math.cos(seed * (i + 1) * 2.1) * 1.6);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(253, 251, 245, 0.36)';
+      trace(pts); ctx.fill();
+      tail(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = 'round';
+    trace(pts);
+    ctx.strokeStyle = 'rgba(58, 100, 110, 0.07)';      // the wash is a little deeper toward its edge
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(58, 100, 110, 0.24)';      // and dried to a line there
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawSaid(top) {
@@ -673,31 +745,35 @@
     var hold = (calm ? 0 : n / RATE) + 2.8, fade = 0.9;
     if (t > hold + fade) { said = null; return; }
 
-    var fs = B < 150 ? 10 : 11.5, lh = fs * 1.55, max = Math.min(B - 10, 190), i, row, w;
+    var fs = B < 150 ? 10 : 11.5, lh = fs * 1.55, max = Math.max(40, Math.min(B - 36, 170)), i, row, w;
     ctx.font = '400 ' + fs + 'px ' + FONT;
     if (said.B !== B) {                                 // break it into rows that fit the river's band
       var words = said.text.split(' ');
-      said.rows = []; said.B = B; row = '';
+      said.rows = []; said.B = B; said.wide = 0; row = '';
       for (i = 0; i < words.length; i++) {
         if (row && ctx.measureText(row + ' ' + words[i]).width > max) { said.rows.push(row); row = words[i]; }
         else row = row ? row + ' ' + words[i] : words[i];
       }
       said.rows.push(row);
+      for (i = 0; i < said.rows.length; i++) said.wide = Math.max(said.wide, ctx.measureText(said.rows[i]).width);
     }
 
     // above the fish, clear of its tail; below it when there is no room above
-    var P = fish.P, rows = said.rows, tall = rows.length * lh;
-    var y = Math.min(P[0].y, P[N - 1].y) - fish.L * 0.34 - tall + lh / 2;
-    if (y - lh / 2 < top + 10) y = Math.max(P[0].y, P[N - 1].y) + fish.L * 0.4 + lh / 2;
+    var P = fish.P, rows = said.rows, tall = rows.length * lh, half = said.wide / 2 + 15;
+    var hi = Math.min(P[0].y, P[N - 1].y), lo = Math.max(P[0].y, P[N - 1].y);
+    var bx = clamp(P[0].x, half, Math.max(half, B - half)), by = hi - fish.L * 0.3 - 20 - tall / 2, to = { x: P[0].x, y: hi - fish.L * 0.2 };
+    if (by - tall / 2 - 10 < top + 8) { by = lo + fish.L * 0.3 + 20 + tall / 2; to.y = lo + fish.L * 0.2; }
 
-    var left = calm ? n : Math.floor(t * RATE), x;      // how many letters are written so far
+    var a = (t > hold ? 1 - (t - hold) / fade : 1) * smooth(0, 0.25, t);
+    bubble(bx, by, said.wide, tall, to, said.seed, a);
+
+    var left = calm ? n : Math.floor(t * RATE);         // how many letters are written so far
     ctx.fillStyle = '#3c3a39';
-    ctx.globalAlpha = 0.86 * (t > hold ? 1 - (t - hold) / fade : 1);
+    ctx.globalAlpha = 0.86 * a;
     ctx.textAlign = 'left';
     for (i = 0; i < rows.length && left > 0; i++) {
       w = ctx.measureText(rows[i]).width;
-      x = clamp(P[0].x - w / 2, 5, Math.max(5, B - w - 5));
-      ctx.fillText(rows[i].slice(0, left), x, y + i * lh);
+      ctx.fillText(rows[i].slice(0, left), bx - w / 2, by - tall / 2 + lh / 2 + i * lh);
       left -= rows[i].length + 1;
     }
     ctx.textAlign = 'center';
@@ -742,6 +818,7 @@
     VH = window.innerHeight || vr.height;
     step(dt, -rr.top);
     stepLife(dt);
+    notice();
     var sy = fish.y + rr.top;
     if (!said && clock > nextLine && sy > VH * 0.12 && sy < VH * 0.88) speak();
     paint(vr.top - rr.top);
@@ -818,6 +895,7 @@
     var w = Math.round(b * dpr), tall = Math.round(view.clientHeight * dpr);
     B = b; HT = h; DPR = dpr;
     VH = window.innerHeight || view.clientHeight;
+    mapZones();
     if (life.width !== w || life.height !== tall) { life.width = w; life.height = tall; }
 
     if (changed) {
