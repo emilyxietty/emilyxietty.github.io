@@ -269,6 +269,12 @@ a:focus-visible {
     vertical-align: -0.2em;
 }
 
+/* a logo that is a word is set smaller, nearer the size of the type beside it */
+.where .logo-word {
+    height: 0.8em;
+    vertical-align: -0.03em;
+}
+
 .entry .note,
 .entry .tools { margin-top: 0.7rem; }
 

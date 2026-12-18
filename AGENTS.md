@@ -52,8 +52,8 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   in `index.html`:
   - `resume.html` (`css/resume.css`, `js/river.js`): the resume as small
     type beside a river painted down the left of the page, with one koi
-    in it that can be steered. The river also has reeds, dragonflies, a
-    frog on lily pads and drifting petals (`settle` in `river.js`), and
+    in it that can be steered. The river also has reeds, a frog on
+    lily pads and drifting petals (`settle` in `river.js`), and
     each workplace has its logo (`images/logos/`, from Wikimedia Commons).
   - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
     on plain water, styled inline, with links to the Web Store and GitHub.

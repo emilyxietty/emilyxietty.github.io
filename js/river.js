@@ -17,9 +17,9 @@
  * along to keep up. Now and then it has something to say (LINES, below),
  * and it says one when it is tapped.
  *
- * It has company: reeds on the banks with dragonflies about them, lily pads
- * with a frog that hops between them (and plops into the water when
- * tapped), and petals drifting downstream (`settle`, below).
+ * It has company: reeds on the banks, lily pads with a frog that hops
+ * between them (and plops into the water when tapped), and petals drifting
+ * downstream (`settle`, below).
  *
  * Painted the way the pond is: thin washes first, then pen work in
  * characters.
@@ -438,12 +438,12 @@
 
   /* ─── the bank, and what else lives here ───────────────────────── */
 
-  // Reeds stand on the banks and sway, with a dragonfly about most clumps;
-  // lily pads float in twos and threes, a frog on each group, which hops
+  // Reeds stand on the banks and sway; lily pads float in twos and threes,
+  // a frog on each group, which hops
   // from pad to pad, jumps when the koi hurries past, and plops into the
   // water when it is tapped; and petals drift down the whole river.
   // Where everything is depends only on how long the river is.
-  var reeds = [], bugs = [], pads = [], frogs = [], petals = [], K = 1;
+  var reeds = [], pads = [], frogs = [], petals = [], K = 1;
   var HOP = 0.42;                                      // seconds a frog is in the air
 
   function padXY(p) { return { x: cx(p.y) + p.u * hw(p.y), y: p.y }; }
@@ -451,7 +451,7 @@
   function settle() {
     var r = rng(19), y, side = 1, i, n, c, list;
     K = B < 150 ? 0.68 : 1;
-    reeds = []; bugs = []; pads = []; frogs = []; petals = [];
+    reeds = []; pads = []; frogs = []; petals = [];
     for (y = 230 + r() * 90; y < HT - 140; y += 360 + r() * 200) {
       side = -side;
       c = { y: y, side: side, stems: [] };
@@ -460,7 +460,7 @@
         c.stems.push({ dx: (r() - 0.5) * 15 * K, dy: (r() - 0.5) * 16 * K, h: (22 + r() * 30) * K, lean: side * 0.22 + (r() - 0.5) * 0.6, ph: r() * TAU, head: r() < 0.4 });
       }
       reeds.push(c);
-      if (r() < 0.8) bugs.push({ home: c, ph: r() * TAU, next: 0, dodge: 0, a: 0, set: false, x: 0, y: 0, tx: 0, ty: 0 });
+      r();                                             // (keeps everything after it where it was)
     }
     for (y = 470 + r() * 140; y < HT - 220; y += 600 + r() * 280) {
       side = r() < 0.5 ? -1 : 1;
@@ -503,7 +503,7 @@
   }
 
   function stepLife(dt) {
-    var i, f, b, c, p, hx, hy, dx, dy, d, k;
+    var i, f, p;
     for (i = 0; i < frogs.length; i++) {
       f = frogs[i];
       if (f.gone) {
@@ -523,24 +523,6 @@
       if (calm) continue;
       p = padXY(f.pads[f.on]);
       if (clock > f.next || (fish.v > 70 && clock - f.landed > 1 && Math.hypot(fish.x - p.x, fish.y - p.y) < 30 * K + 8)) jump(f);
-    }
-    k = 1 - Math.exp(-7 * dt);
-    for (i = 0; i < bugs.length; i++) {
-      b = bugs[i]; c = b.home;
-      hx = cx(c.y) + c.side * hw(c.y) * 0.5; hy = c.y - 14 * K;
-      if (!b.set) { b.set = true; b.x = b.tx = hx; b.y = b.ty = hy; b.a = -Math.PI / 2; }
-      if (calm) continue;
-      // it hangs in the air, then darts somewhere else; sooner, if the koi comes up under it
-      d = Math.hypot(fish.x - b.x, fish.y - b.y);
-      if (clock > b.next || (d < 36 && clock > b.dodge)) {
-        b.tx = clamp(hx + (Math.random() - 0.5) * hw(c.y) * 1.5, 6, B - 6);
-        b.ty = hy + (Math.random() - 0.5) * 80 * K;
-        b.next = clock + 1.6 + Math.random() * 4.5;
-        b.dodge = clock + 0.7;
-      }
-      dx = b.tx - b.x; dy = b.ty - b.y;
-      if (Math.hypot(dx, dy) > 2) b.a += angDiff(Math.atan2(dy, dx), b.a) * (1 - Math.exp(-14 * dt));
-      b.x += dx * k; b.y += dy * k;
     }
   }
 
@@ -670,36 +652,6 @@
     }
   }
 
-  function drawBugs(top, bottom) {
-    var i, b, x, y, flut, side;
-    for (i = 0; i < bugs.length; i++) {
-      b = bugs[i];
-      if (!b.set || b.y < top - 20 || b.y > bottom + 20) continue;
-      x = b.x + (calm ? 0 : Math.sin(clock * 6 + b.ph) * 1.3); y = b.y + (calm ? 0 : Math.cos(clock * 5 + b.ph) * 1.3);
-      flut = calm ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(clock * 34 + b.ph));
-      ctx.fillStyle = 'rgba(46, 92, 100, 0.13)';        // its shade on the water
-      ctx.beginPath(); ctx.ellipse(x + 3, y + 6, 6 * K, 2.4 * K, b.a, 0, TAU); ctx.fill();
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(b.a);
-      ctx.scale(K, K);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
-      ctx.strokeStyle = 'rgba(90, 130, 150, 0.4)';
-      ctx.lineWidth = 0.5;
-      for (side = -1; side <= 1; side += 2) {
-        ctx.beginPath(); ctx.ellipse(1.5, side * 5.2, 2.1, 5.2 * flut, side * 0.25, 0, TAU); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(-1.8, side * 4.4, 1.8, 4.4 * flut, side * -0.3, 0, TAU); ctx.fill(); ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(58, 108, 138, 0.92)';
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(5, 0); ctx.stroke();
-      ctx.fillStyle = 'rgb(58, 108, 138)';
-      ctx.beginPath(); ctx.arc(5.6, 0, 1.5, 0, TAU); ctx.fill();
-      ctx.restore();
-    }
-  }
-
   /* ─── what the fish says ───────────────────────────────────────── */
 
   // Now and then, a few words written out beside it, a letter at a time, in
@@ -768,7 +720,6 @@
     drawPads(off, bottom);                             // the pads float over the fish
     drawFrogs(off, bottom);
     drawReeds(off, bottom);
-    drawBugs(off, bottom);
     drawSaid(off);
   }
 
