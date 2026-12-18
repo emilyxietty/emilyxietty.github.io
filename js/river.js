@@ -17,6 +17,10 @@
  * along to keep up. Now and then it has something to say (LINES, below),
  * and it says one when it is tapped.
  *
+ * It has company: reeds on the banks with dragonflies about them, lily pads
+ * with a frog that hops between them (and plops into the water when
+ * tapped), and petals drifting downstream (`settle`, below).
+ *
  * Painted the way the pond is: thin washes first, then pen work in
  * characters.
  */
@@ -432,6 +436,270 @@
     ctx.restore();
   }
 
+  /* ─── the bank, and what else lives here ───────────────────────── */
+
+  // Reeds stand on the banks and sway, with a dragonfly about most clumps;
+  // lily pads float in twos and threes, a frog on each group, which hops
+  // from pad to pad, jumps when the koi hurries past, and plops into the
+  // water when it is tapped; and petals drift down the whole river.
+  // Where everything is depends only on how long the river is.
+  var reeds = [], bugs = [], pads = [], frogs = [], petals = [], K = 1;
+  var HOP = 0.42;                                      // seconds a frog is in the air
+
+  function padXY(p) { return { x: cx(p.y) + p.u * hw(p.y), y: p.y }; }
+
+  function settle() {
+    var r = rng(19), y, side = 1, i, n, c, list;
+    K = B < 150 ? 0.68 : 1;
+    reeds = []; bugs = []; pads = []; frogs = []; petals = [];
+    for (y = 230 + r() * 90; y < HT - 140; y += 360 + r() * 200) {
+      side = -side;
+      c = { y: y, side: side, stems: [] };
+      n = 4 + Math.floor(r() * 3);
+      for (i = 0; i < n; i++) {
+        c.stems.push({ dx: (r() - 0.5) * 15 * K, dy: (r() - 0.5) * 16 * K, h: (22 + r() * 30) * K, lean: side * 0.22 + (r() - 0.5) * 0.6, ph: r() * TAU, head: r() < 0.4 });
+      }
+      reeds.push(c);
+      if (r() < 0.8) bugs.push({ home: c, ph: r() * TAU, next: 0, dodge: 0, a: 0, set: false, x: 0, y: 0, tx: 0, ty: 0 });
+    }
+    for (y = 470 + r() * 140; y < HT - 220; y += 600 + r() * 280) {
+      side = r() < 0.5 ? -1 : 1;
+      n = 2 + (r() < 0.55 ? 1 : 0);
+      list = [];
+      for (i = 0; i < n; i++) {
+        list.push({ y: y + i * 27 * K + (r() - 0.5) * 8, u: side * (i === 1 ? 0.2 + r() * 0.2 : 0.5 + r() * 0.22), r: (i === 1 ? 8 : 10.5 + r() * 3) * K, rot: r() * TAU, ph: r() * TAU, lily: false });
+      }
+      list[n - 1].lily = r() < 0.6;
+      pads = pads.concat(list);
+      frogs.push({ pads: list, on: 0, from: 0, hop: -1, next: clock + 3 + r() * 5, gone: 0, back: -9, landed: -9, a: side > 0 ? Math.PI : 0 });
+    }
+    n = Math.max(3, Math.round(HT / 210));
+    for (i = 0; i < n; i++) petals.push({ y: r() * HT, u: (r() * 2 - 1) * 0.6, v: 9 + r() * 11, rot: r() * TAU, spin: (r() - 0.5) * 1.1, ph: r() * TAU, pale: r() < 0.35 });
+  }
+
+  function jump(f) {
+    var to = (f.on + 1 + Math.floor(Math.random() * (f.pads.length - 1))) % f.pads.length;
+    var a = padXY(f.pads[f.on]), b = padXY(f.pads[to]);
+    f.from = f.on; f.on = to; f.hop = clock;
+    f.a = Math.atan2(b.y - a.y, b.x - a.x);
+    f.next = clock + 5 + Math.random() * 7;
+  }
+
+  // into the water, and back onto a pad a few seconds later
+  function plop(f) {
+    var p = padXY(f.pads[f.on]);
+    f.hop = -1;
+    f.gone = clock + 4.5;
+    ripple(p.x, p.y, 20, 1.4, 0.42);
+    ripple(p.x, p.y, 34, 1.9, 0.24, 0.15);
+  }
+
+  function frogXY(f) {
+    var b = padXY(f.pads[f.on]), a, u, e;
+    if (f.hop < 0) return { x: b.x, y: b.y, lift: 0 };
+    a = padXY(f.pads[f.from]);
+    u = clamp((clock - f.hop) / HOP, 0, 1); e = u * u * (3 - 2 * u);
+    return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, lift: Math.sin(Math.PI * u) };
+  }
+
+  function stepLife(dt) {
+    var i, f, b, c, p, hx, hy, dx, dy, d, k;
+    for (i = 0; i < frogs.length; i++) {
+      f = frogs[i];
+      if (f.gone) {
+        if (clock > f.gone) {
+          f.gone = 0; f.back = clock; f.landed = clock;
+          f.on = Math.floor(Math.random() * f.pads.length);
+          f.next = clock + 4 + Math.random() * 6;
+          p = padXY(f.pads[f.on]);
+          ripple(p.x, p.y, 14, 1.2, 0.26);
+        }
+        continue;
+      }
+      if (f.hop >= 0) {
+        if (clock - f.hop > HOP) { f.hop = -1; f.landed = clock; p = padXY(f.pads[f.on]); ripple(p.x, p.y, 13, 1.1, 0.24); }
+        continue;
+      }
+      if (calm) continue;
+      p = padXY(f.pads[f.on]);
+      if (clock > f.next || (fish.v > 70 && clock - f.landed > 1 && Math.hypot(fish.x - p.x, fish.y - p.y) < 30 * K + 8)) jump(f);
+    }
+    k = 1 - Math.exp(-7 * dt);
+    for (i = 0; i < bugs.length; i++) {
+      b = bugs[i]; c = b.home;
+      hx = cx(c.y) + c.side * hw(c.y) * 0.5; hy = c.y - 14 * K;
+      if (!b.set) { b.set = true; b.x = b.tx = hx; b.y = b.ty = hy; b.a = -Math.PI / 2; }
+      if (calm) continue;
+      // it hangs in the air, then darts somewhere else; sooner, if the koi comes up under it
+      d = Math.hypot(fish.x - b.x, fish.y - b.y);
+      if (clock > b.next || (d < 36 && clock > b.dodge)) {
+        b.tx = clamp(hx + (Math.random() - 0.5) * hw(c.y) * 1.5, 6, B - 6);
+        b.ty = hy + (Math.random() - 0.5) * 80 * K;
+        b.next = clock + 1.6 + Math.random() * 4.5;
+        b.dodge = clock + 0.7;
+      }
+      dx = b.tx - b.x; dy = b.ty - b.y;
+      if (Math.hypot(dx, dy) > 2) b.a += angDiff(Math.atan2(dy, dx), b.a) * (1 - Math.exp(-14 * dt));
+      b.x += dx * k; b.y += dy * k;
+    }
+  }
+
+  function drawPetals(top, bottom) {
+    var i, p, y, x;
+    for (i = 0; i < petals.length; i++) {
+      p = petals[i];
+      y = (p.y + (calm ? 0 : p.v * clock)) % HT;
+      if (y < top || y > bottom) continue;
+      x = cx(y) + (p.u + 0.08 * Math.sin(clock * 0.5 + p.ph)) * hw(y);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot + (calm ? 0 : p.spin * clock));
+      ctx.globalAlpha = 0.85 * smooth(0, 60, y) * smooth(HT, HT - 60, y);
+      ctx.fillStyle = p.pale ? 'rgb(252, 244, 240)' : 'rgb(242, 196, 208)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.4 * K, 1.9 * K, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawPads(top, bottom) {
+    var i, k, p, c, a;
+    for (i = 0; i < pads.length; i++) {
+      p = pads[i];
+      if (p.y < top - 20 || p.y > bottom + 20) continue;
+      c = padXY(p);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(p.rot + (calm ? 0 : Math.sin(clock * 0.5 + p.ph) * 0.07));
+      ctx.shadowColor = 'rgba(46, 92, 100, 0.26)';
+      ctx.shadowBlur = 5 * DPR; ctx.shadowOffsetX = 2 * DPR; ctx.shadowOffsetY = 3 * DPR;
+      ctx.fillStyle = 'rgba(136, 186, 134, 0.92)';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, p.r, 0.3, TAU - 0.3); ctx.closePath(); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(84, 140, 100, 0.45)';     // a wet edge
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(70, 120, 88, 0.3)';
+      ctx.beginPath();
+      for (k = 0; k < 4; k++) { a = 1.2 + k * 1.25; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * p.r * 0.8, Math.sin(a) * p.r * 0.8); }
+      ctx.stroke();
+      if (p.lily) {
+        ctx.translate(-p.r * 0.35, p.r * 0.3);
+        ctx.fillStyle = 'rgba(252, 240, 242, 0.96)';
+        for (k = 0; k < 6; k++) {
+          ctx.rotate(TAU / 6);
+          ctx.beginPath(); ctx.ellipse(p.r * 0.3, 0, p.r * 0.3, p.r * 0.13, 0, 0, TAU); ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(240, 206, 120)';
+        ctx.beginPath(); ctx.arc(0, 0, p.r * 0.13, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // a frog from above: legs folded at rest, trailing when it is in the air
+  function drawFrogs(top, bottom) {
+    var i, f, q, s, side;
+    for (i = 0; i < frogs.length; i++) {
+      f = frogs[i];
+      if (f.gone) continue;
+      q = frogXY(f);
+      if (q.y < top - 20 || q.y > bottom + 20) continue;
+      s = K * (1 + 0.4 * q.lift);
+      ctx.save();
+      ctx.translate(q.x, q.y - q.lift * 4);
+      ctx.rotate(f.a);
+      ctx.scale(s, s);
+      ctx.globalAlpha = smooth(0, 0.4, clock - f.back);
+      ctx.shadowColor = 'rgba(46, 80, 70, 0.32)';
+      ctx.shadowBlur = (3 + 6 * q.lift) * DPR; ctx.shadowOffsetX = (1 + 3 * q.lift) * DPR; ctx.shadowOffsetY = (2 + 7 * q.lift) * DPR;
+      ctx.fillStyle = 'rgb(96, 150, 82)';
+      for (side = -1; side <= 1; side += 2) {
+        ctx.beginPath();
+        if (q.lift > 0.05) ctx.ellipse(-8.5, side * 3.4, 5.2, 1.6, side * -0.15, 0, TAU);
+        else ctx.ellipse(-4.6, side * 4.9, 4.2, 1.9, side * 0.55, 0, TAU);
+        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(4.2, side * 4.4, 2.2, 1.2, side * -0.5, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = 'rgb(114, 168, 92)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 6.8, 5.2, 0, 0, TAU); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(70, 120, 66, 0.55)';
+      ctx.beginPath(); ctx.ellipse(-1.6, 1.7, 1.5, 1, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-2.8, -1.5, 1.2, 0.9, 0, 0, TAU); ctx.fill();
+      for (side = -1; side <= 1; side += 2) {
+        ctx.fillStyle = 'rgb(134, 186, 106)';
+        ctx.beginPath(); ctx.arc(4.4, side * 2.9, 1.9, 0, TAU); ctx.fill();
+        ctx.fillStyle = INK.eye;
+        ctx.beginPath(); ctx.arc(4.9, side * 3, 0.9, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawReeds(top, bottom) {
+    var i, k, c, s, bx0, bx, by, ang, room, tx, ty;
+    ctx.lineCap = 'round';
+    for (i = 0; i < reeds.length; i++) {
+      c = reeds[i];
+      if (c.y < top - 20 || c.y > bottom + 70) continue;
+      bx0 = clamp(cx(c.y) + c.side * (hw(c.y) * 1.04 + 5 * K), 4, B - 4);
+      for (k = 0; k < c.stems.length; k++) {
+        s = c.stems[k];
+        bx = clamp(bx0 + s.dx, 3, B - 3); by = c.y + s.dy;
+        ang = s.lean + (calm ? 0 : Math.sin(clock * 0.9 + s.ph) * 0.07 + Math.sin(clock * 2.3 + s.ph * 2) * 0.02);
+        room = ang > 0 ? B - 3 - bx : bx - 3;             // it must not lean off the paper
+        if (Math.abs(Math.sin(ang)) * s.h > room) ang = (ang > 0 ? 1 : -1) * Math.asin(clamp(room / s.h, 0, 1));
+        tx = bx + Math.sin(ang) * s.h; ty = by - Math.cos(ang) * s.h;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + Math.sin(ang * 0.3) * s.h * 0.55, by - Math.cos(ang * 0.3) * s.h * 0.55, tx, ty);
+        ctx.strokeStyle = 'rgba(124, 170, 122, 0.34)';   // the wash, then the stem within it
+        ctx.lineWidth = 3.4 * K;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(86, 134, 96, 0.85)';
+        ctx.lineWidth = 1.3 * K;
+        ctx.stroke();
+        if (s.head) {
+          ctx.fillStyle = 'rgba(140, 104, 72, 0.88)';
+          ctx.beginPath(); ctx.ellipse(tx, ty, 1.9 * K, 5 * K, ang, 0, TAU); ctx.fill();
+        }
+      }
+      ctx.fillStyle = WATER;
+      ctx.font = '400 9px ' + FONT;
+      mark('"', bx0, c.y + 9 * K, 0, 0.32);
+    }
+  }
+
+  function drawBugs(top, bottom) {
+    var i, b, x, y, flut, side;
+    for (i = 0; i < bugs.length; i++) {
+      b = bugs[i];
+      if (!b.set || b.y < top - 20 || b.y > bottom + 20) continue;
+      x = b.x + (calm ? 0 : Math.sin(clock * 6 + b.ph) * 1.3); y = b.y + (calm ? 0 : Math.cos(clock * 5 + b.ph) * 1.3);
+      flut = calm ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(clock * 34 + b.ph));
+      ctx.fillStyle = 'rgba(46, 92, 100, 0.13)';        // its shade on the water
+      ctx.beginPath(); ctx.ellipse(x + 3, y + 6, 6 * K, 2.4 * K, b.a, 0, TAU); ctx.fill();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(b.a);
+      ctx.scale(K, K);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.strokeStyle = 'rgba(90, 130, 150, 0.4)';
+      ctx.lineWidth = 0.5;
+      for (side = -1; side <= 1; side += 2) {
+        ctx.beginPath(); ctx.ellipse(1.5, side * 5.2, 2.1, 5.2 * flut, side * 0.25, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(-1.8, side * 4.4, 1.8, 4.4 * flut, side * -0.3, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(58, 108, 138, 0.92)';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(5, 0); ctx.stroke();
+      ctx.fillStyle = 'rgb(58, 108, 138)';
+      ctx.beginPath(); ctx.arc(5.6, 0, 1.5, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   /* ─── what the fish says ───────────────────────────────────────── */
 
   // Now and then, a few words written out beside it, a letter at a time, in
@@ -492,9 +760,15 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, -off * DPR);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawFlow(off - 30, off + life.height / DPR + 30);
+    var bottom = off + life.height / DPR;
+    drawFlow(off - 30, bottom + 30);
+    drawPetals(off - 10, bottom + 10);
     drawRipples();
     drawFish();
+    drawPads(off, bottom);                             // the pads float over the fish
+    drawFrogs(off, bottom);
+    drawReeds(off, bottom);
+    drawBugs(off, bottom);
     drawSaid(off);
   }
 
@@ -516,6 +790,7 @@
     var rr = river.getBoundingClientRect(), vr = view.getBoundingClientRect();
     VH = window.innerHeight || vr.height;
     step(dt, -rr.top);
+    stepLife(dt);
     var sy = fish.y + rr.top;
     if (!said && clock > nextLine && sy > VH * 0.12 && sy < VH * 0.88) speak();
     paint(vr.top - rr.top);
@@ -564,7 +839,12 @@
     // a tap on the water: a splash, and the fish comes over
     life.addEventListener('pointerdown', function (e) {
       var r = river.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      var mid = fish.P[5];
+      var mid = fish.P[5], i, q;
+      for (i = 0; i < frogs.length; i++) {                               // on a frog: in it goes
+        if (frogs[i].gone) continue;
+        q = frogXY(frogs[i]);
+        if (Math.hypot(x - q.x, y - q.y) < 15) { plop(frogs[i]); return; }
+      }
       if (Math.hypot(x - mid.x, y - mid.y) < fish.L * 0.6) {             // on the fish itself: it has something to say
         if (!said || clock - said.t > 1) speak();
         ripple(mid.x, mid.y, 18, 1.3, 0.34);
@@ -599,6 +879,7 @@
       yMin = fish.L; yMax = HT - fish.L;
       paintWash();
       lay();
+      settle();
       if (first) {
         // it starts beside the name
         var name = doc.querySelector('.who h1');
