@@ -20,8 +20,9 @@
     One thing on the page: the extension (ghiblify/picks.html, which is
     ghiblify/demo/ with a chosen set of backgrounds) running in a small
     window that sits in the middle of the water. A name that leads back to
-    the pond, small links to the other pages, one line of caption, a link
-    to the Web Store and one to GitHub. Nothing else.
+    the pond, small links to the other pages, one line at the top with its
+    rating and how many people use it, one line of caption, and links to
+    the Web Store, GitHub and the Discord. Nothing else.
     Colours and type follow css/pond.css.
   -->
   <style>
@@ -66,6 +67,28 @@
     a:focus-visible {
       outline: 1px dashed rgba(60, 58, 57, 0.55);
       outline-offset: 6px;
+    }
+
+    /* one line at the top, in the middle: how it is doing */
+    .praise {
+      position: absolute;
+      top: 28px;
+      left: 50%;
+      z-index: 4;
+      margin: 0;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      opacity: 0.75;
+    }
+
+    .praise b {
+      font-weight: 500;
+      letter-spacing: 0.12em;
+    }
+
+    /* where the name and the pages would crowd it, it goes under them */
+    @media (max-width: 960px) {
+      .praise { top: 60px; }
     }
 
     /* ─── the window ──────────────────────────────────────────── */
@@ -125,6 +148,8 @@
     @media (max-width: 640px) {
       :root { --gutter: 20px; }
 
+      .praise { top: 52px; }
+
       .tab {
         width: min(100%, calc((100vh - 200px) * 0.75));
         width: min(100%, calc((100dvh - 200px) * 0.75));
@@ -161,6 +186,8 @@
             <a href="./music.html">make music</a>
         </nav>
     </header>
+
+  <p class="praise"><b>★★★★★</b> 5 stars on chrome&nbsp;· 40–60k weekly users</p>
 
   <figure class="tab">
     <div class="tab-window" data-window>
