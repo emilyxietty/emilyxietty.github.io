@@ -52,11 +52,20 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   in `index.html`:
   - `resume.html` (`css/resume.css`, `js/river.js`): the resume as small
     type beside a river painted down the left of the page, with one koi
-    in it that can be steered.
+    in it that can be steered. The river also has reeds, dragonflies, a
+    frog on lily pads and drifting petals (`settle` in `river.js`), and
+    each workplace has its logo (`images/logos/`, from Wikimedia Commons).
   - `ghiblify.html`: the extension running in a window (`ghiblify/demo/`)
     on plain water, styled inline, with links to the Web Store and GitHub.
   - `music.html` (`static/piano-art/`): a piano that paints; every key
     is a note and a watercolour mark. Its links read "make music".
+  - `ocarina.html` (`static/ocarina/`): the same instrument as an ocarina
+    in a dark watercolour wood seen from inside the shade, looking out at
+    a pale blue-green gap (`paintGround` in `ocarina.js`): notes are
+    fairies and blossoms, a held key holds its note, and the ocarina along
+    the bottom is played by its holes. It has no lily pad: `music.html` and
+    it link to each other with the small "piano · ocarina" line (`.swap`)
+    under the header.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
