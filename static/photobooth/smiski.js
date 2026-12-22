@@ -417,9 +417,21 @@
 
   /* ─── where they are ───────────────────────────────────────────── */
 
+  /* who they are: how one is posed and drawn, what the ones made do in turn,
+     what the one behind you gets up to, how wide each act is (to each side, as a
+     part of its height), and how far its feet hang when it sits. The puppies
+     (winter.js) are others that live in the same way. */
+  var SMISKIS = {
+    pose: pose, draw: draw, hang: 0.17,
+    turns: ['sweater', 'walk', 'stack', 'thumb', 'hoop', 'think', 'nap', 'teach', 'cheer', 'sit'],
+    behind: ['wave', 'thumb', 'cheer', 'think'],
+    wide: { hoop: 0.48, cheer: 0.46, stack: 0.42, thumb: 0.4, sweater: 0.38, nap: 0.66 }
+  };
+
   /* `top(x)` is how far down the picture you begin in that column, or null */
-  function open(W, H, top) {
-    var MOST = 7, FLOOR = H - 32, TURNS = ['sweater', 'walk', 'stack', 'thumb', 'hoop', 'think', 'nap', 'teach', 'cheer', 'sit'], turn = 0, made = [];
+  function open(W, H, top, cast) {
+    cast = cast || SMISKIS;
+    var MOST = 7, FLOOR = H - 32, TURNS = cast.turns, turn = 0, made = [];
     var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
     var onHead = { act: 'sit', high: 128, age: 0, out: 0, shy: 0.8 };
     var behind = { act: 'wave', high: 196, age: 2, out: 0, shy: 1.6, acts: 0 };
@@ -434,7 +446,7 @@
       o.age += calm ? dt * 0.25 : dt;
       o.panic = o.held || o.fall > 260;
       if (o.panic && was !== 'stack') o.act = o.held ? 'held' : 'fall';      // the two of them stay together
-      to = pose(o);
+      to = cast.pose(o);
       (tips || []).forEach(function (p) { if (Math.hypot(p.x - o.x, p.y - o.y + o.high * 0.7) < o.high * 1.4) near = p; });
       if (near) {                                    // it notices a finger
         to.lx = clamp((near.x - o.x) / o.high * 0.5, -0.42, 0.42) * (o.flip ? -1 : 1); to.ly = clamp((near.y - o.y + o.high * 0.78) / o.high * 0.4, -0.25, 0.25);
@@ -472,13 +484,14 @@
 
       /* behind your shoulder, on whichever side there is more room */
       if (face) {
-        if (behind.side === undefined || Math.abs(face.x - W / 2) > 110) behind.side = face.x > W / 2 ? -1 : 1;
+        if (cast.side) behind.side = cast.side;
+        else if (behind.side === undefined || Math.abs(face.x - W / 2) > 110) behind.side = face.x > W / 2 ? -1 : 1;
         behind.flip = behind.side < 0;
         behind.x = follow(behind.x, clamp(face.x + behind.side * face.r * 2, 50, W - 50), dt, 0.14);
         behind.base = follow(behind.base, clamp(face.y + face.r * 2, 200, H + 60), dt, 0.1);
       }
       shy(behind, 0.6);
-      if (!behind.out && behind.shy > 0 && !behind.changed) { behind.act = ['wave', 'thumb', 'cheer', 'think'][behind.acts++ % 4]; behind.changed = true; }
+      if (!behind.out && behind.shy > 0 && !behind.changed) { behind.act = cast.behind[behind.acts++ % cast.behind.length]; behind.changed = true; }
       if (behind.out > 0.5) behind.changed = false;
       behind.out = clamp(behind.out + (face && !behind.shy && !behind.off ? dt / 0.7 : -dt / 0.25), 0, 1);
       behind.y = behind.base + (1 - smooth(behind.out)) * behind.high * 0.8;
@@ -539,8 +552,7 @@
     s.lift = function (o) { o.y -= o.high * 0.45; o.on = false; o.fall = 0; };       // from its feet to its middle
 
     /* how much room it needs to each side */
-    var WIDE = { hoop: 0.48, cheer: 0.46, stack: 0.42, thumb: 0.4, sweater: 0.38, nap: 0.66 };
-    function half(o) { return (WIDE[o.act] || 0.32) * o.high; }
+    function half(o) { return (cast.wide[o.act] || 0.32) * o.high; }
     function level(o, t) { return t !== o && !t.held && !t.going && t.high && Math.abs(t.y - o.y) < 0.5 * (o.high + t.high) / 2; }
     /* it stays whole inside the picture, and off its neighbours */
     function elbow(o, dt) {
@@ -563,7 +575,7 @@
       made.forEach(function (o) {
         var you, floor, land;
         o.high = 80 + 190 * o.size;
-        floor = FLOOR - (o.act === 'sit' ? o.high * 0.17 : 0);
+        floor = FLOOR - (o.act === 'sit' ? o.high * cast.hang : 0);
         if (o.going) { o.going += dt / 0.5; if (o.going >= 1) o.gone = true; }
         if (!o.held) {
           land = function () { o.squash = Math.min(0.2, o.fall / 4600); o.fall = 0; };
@@ -594,7 +606,7 @@
       var act = o.act, y = o.y;
       if (!o.high || o.x === undefined || !o.rig) return;
       o.act = o.now || act; o.y += lift || 0;
-      draw(g, o, alpha);
+      cast.draw(g, o, alpha);
       o.act = act; o.y = y;
     }
     s.behind = function (g, alpha) { if (behind.base !== undefined) show(g, behind, alpha * Math.min(1, smooth(behind.out) * 3)); };
@@ -606,5 +618,5 @@
     return s;
   }
 
-  win.Smiski = { open: open, draw: draw };
+  win.Smiski = { open: open, draw: draw, tools: { cap: cap, limb: limb, lump: lump, blot: blot } };
 })(window);

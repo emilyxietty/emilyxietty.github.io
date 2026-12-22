@@ -12,8 +12,9 @@
  * or the space bar takes four photos, which come out as a strip to save or
  * print.
  *
- * There are two booths, and two words under the window to choose between them.
- * In the other the lights are off and smiskis come out (smiski.js).
+ * There are three booths, and three words under the window to choose between
+ * them. In one the lights are off and smiskis come out (smiski.js); in one it is
+ * Christmas, with snow and puppies (winter.js).
  *
  * Hands are found by MediaPipe's hand landmarker, you by its selfie segmenter
  * (so that smiskis can sit on you) and your face by its face detector (so that
@@ -59,7 +60,7 @@
   var HANDS = 'pinch and open your fingers to make a koi. click one to remove it. a peace sign takes the photos.';
   var MOUSE = 'press and drag to make one, click one to remove it. the red button takes the photos.';
   var SHY = 'pinch, open your fingers, drop one on your shoulder. click one to remove it. a peace sign takes the photos.';
-  function help() { return !finder ? MOUSE : booth === 'smiski' ? SHY : HANDS; }
+  function help() { return !finder ? MOUSE : booth === 'pond' ? HANDS : SHY; }
 
   /* ─── the koi ──────────────────────────────────────────────────── */
 
@@ -75,7 +76,7 @@
   }
 
   function make(x, y) {
-    if (booth === 'smiski') return crew.make(x, y);
+    if (crew()) return crew().make(x, y);
     var t = { art: painting(), x: x, y: y, size: 0, th: 0, phase: rnd(0, TAU), turn: 0, bend: 0,
               held: true, sunk: 0, age: 0, going: 0, gone: false };
     fish.push(t);
@@ -83,7 +84,7 @@
   }
 
   function letGo(t) {
-    if (t.smiski) { crew.letGo(t); return; }
+    if (t.smiski) { crew().letGo(t); return; }
     t.held = false; t.age = 0;
     var loose = swimming();
     if (loose.length === 1) way = Math.random() < 0.5 ? -1 : 1;
@@ -249,16 +250,25 @@
     ctx = deep;
     if (night < 1) fish.forEach(function (t) { drawKoi(t, smooth(t.sunk) * (1 - smooth(t.going)) * (1 - smooth(night))); });
     ctx = keep;
-    if (night) crew.behind(deep, smooth(night));
+    rooms(function (c, a) { c.behind(deep, a); });
   }
   function drawHeld() {
     if (night < 1) fish.forEach(function (t) { drawKoi(t, (1 - smooth(t.sunk)) * (1 - smooth(t.going)) * (1 - smooth(night))); });
-    if (night) crew.front(ctx, smooth(night));
+    rooms(function (c, a) { c.front(ctx, a); });
   }
 
   /* ─── which booth ──────────────────────────────────────────────── */
 
-  var booth = 'pond', night = 0, crew = win.Smiski.open(W, H, topOfYou);   // `night` follows the choice
+  /* `night` and `snow` follow the choice: how far it is from the pond, and how
+     far the room it has gone to is the snowy one */
+  var booth = 'pond', night = 0, snow = 0;
+  var crews = { smiski: win.Smiski.open(W, H, topOfYou), christmas: win.Winter.open(W, H, topOfYou) };
+  function crew() { return crews[booth]; }           // whoever lives in this one; nobody, in the pond
+  function rooms(each) {                             // the rooms that show at all, and how much
+    var a = smooth(night), b = smooth(snow);
+    if (a * (1 - b)) each(crews.smiski, a * (1 - b));
+    if (a * b) each(crews.christmas, a * b);
+  }
 
   /* how far down the picture you begin, in one column of it */
   function topOfYou(x) {
@@ -272,7 +282,8 @@
     if (state !== 'live' || booth === to) return;
     hands.forEach(function (h) { if (h.toy || h.grab) drop(h); });
     booth = to;
-    if (to === 'smiski') crew.home();
+    if (crew()) crew().home();
+    if (!night) snow = to === 'christmas' ? 1 : 0;
     body.setAttribute('data-booth', to);
     choices.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-choose') === to ? 'true' : 'false'); });
     tell(help());
@@ -387,7 +398,7 @@
     if (water && water.ready()) {
       known += clamp((you.on ? 1 : 0) - known, -dt * 1.2, dt * 1.2);   // the room fades once it knows which part is you
       stir(dt);
-      water.draw(under, shoal, crop(), calm ? 40 : now, smooth(shown), smooth(known), smooth(night), meter(now));
+      water.draw(under, shoal, crop(), calm ? 40 : now, smooth(shown), smooth(known), smooth(night), smooth(snow), meter(now));
       ctx.drawImage(water.canvas, 0, 0);
     } else plain();
   }
@@ -520,7 +531,7 @@
 
   /* the koi or the smiski at a point, if there is one */
   function find(p, look) {
-    if (booth === 'smiski') return crew.find(p.x, p.y, look);
+    if (crew()) return crew().find(p.x, p.y, look);
     return swimming().filter(function (t) {
       var L = koiLen(t), dx = p.x - t.x, dy = p.y - t.y, u = clamp(dx * Math.cos(t.th) + dy * Math.sin(t.th), -L * 0.42, L * 0.42);
       return Math.hypot(dx - Math.cos(t.th) * u, dy - Math.sin(t.th) * u) < L * 0.13 + 12;
@@ -535,7 +546,7 @@
      it, and moved; pulled out of the picture, it is gone. */
   function carry(h, p) {
     var t = h.grab;
-    if (!t.held) { t.held = true; if (t.smiski) crew.lift(t); }
+    if (!t.held) { t.held = true; if (t.smiski) crew().lift(t); }
     t.x += (p.x - t.x) * 0.45; t.y += (p.y - t.y) * 0.45;
   }
   function putDown(h, p, lost) {                     // `lost`: the hand went out of sight, most likely over the edge
@@ -793,6 +804,9 @@
     if (booth === 'smiski') {                        // these two have got out of theirs
       win.Smiski.draw(g, { act: 'sit', age: 1, x: 236, y: TOP + 2 * STEP + 30, high: 236, glow: 0 }, 1);
       win.Smiski.draw(g, { act: 'nap', age: 1.6, shut: true, x: SW / 2 + 12, y: SH - 172, high: 190, glow: 0 }, 1);
+    } else if (booth === 'christmas') {
+      win.Winter.draw(g, { act: 'sit', age: 1, x: 220, y: TOP + 2 * STEP + 44, high: 250 }, 1);
+      win.Winter.draw(g, { act: 'nap', age: 0, shut: true, x: SW / 2, y: SH - 166, high: 200 }, 1);
     } else {
       drawKoi({ art: painting(), x: 168, y: TOP + 2 * STEP - 4, size: 0.86, th: 1.2, phase: 1.2, bend: -0.9 }, 1);
       drawKoi({ art: painting(), x: SW / 2, y: SH - 238, size: 0.9, th: Math.PI, phase: 1.2, bend: 0.5 }, 1);
@@ -872,7 +886,7 @@
   }
   el('shutter').addEventListener('click', press);
   el('enter').addEventListener('click', enter);
-  el('clear').addEventListener('click', function () { if (booth === 'smiski') crew.clear(); else swimming().forEach(remove); });
+  el('clear').addEventListener('click', function () { if (crew()) crew().clear(); else swimming().forEach(remove); });
   var choices = Array.prototype.slice.call(doc.querySelectorAll('[data-choose]'));
   choices.forEach(function (b) { b.addEventListener('click', function () { change(b.getAttribute('data-choose')); }); });
   el('save').addEventListener('click', save);
@@ -900,9 +914,10 @@
     if (state !== 'done' && !developing) {
       look(now);
       handsAt(dt);
-      night = clamp(night + (booth === 'smiski' ? dt : -dt) / 0.9, 0, 1);
+      night = clamp(night + (crew() ? dt : -dt) / 0.9, 0, 1);
+      if (crew()) snow = clamp(snow + (booth === 'christmas' ? dt : -dt) / 0.9, 0, 1);
       if (night < 1) step(dt);
-      if (night) crew.step(dt, faces[0], tips());
+      rooms(function (c) { c.step(dt, faces[0], tips()); });
       drawShoal();
       drawYou(dt, now);
       drawHeld();

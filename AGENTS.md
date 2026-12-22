@@ -87,7 +87,7 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     `music.html?sound=keys` (or `ocarina`, `hands`) opens on that sound.
     The camera waits for a first tap that is not on another sound, a link
     or the "?" (`begin`).
-  - `photobooth.html` (`static/photobooth/`): a photo booth with two
+  - `photobooth.html` (`static/photobooth/`): a photo booth with three
     rooms, chosen by the words under the window. In "pond" the camera's
     whole picture, room included, is a softly lit reflection on moving
     water (`water.js`, WebGL: `kind` is the filter; Emily wants it light
@@ -98,17 +98,22 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     drawn from scratch each frame on a few joints, sit on the person's
     head, stand behind them, walk along their shoulders and do things
     (`ACTS`: walk, hoop, cheer, stack, thumb, sweater, think, teach,
-    sit, nap); adding one means adding a pose to `ACTS` and to `TURNS`.
-    Pinching and opening the fingers makes a koi or a smiski (a mouse
-    presses and drags); one already there can be picked up, pulled out
-    of the picture or clicked away, and "clear" empties the booth; a
-    peace sign, the red mark or space takes four photos. `photobooth.js`
-    finds hands, faces and the person's outline with MediaPipe, loaded
-    from a CDN only after "step in"; no picture leaves the page.
-    `paint.js` holds the paintings (the koi copied from the music page,
-    a lily and a bubble that are resting) and the ragged edge every
-    picture has. The strip is 2 x 6 in at 600 dpi, and prints twice on a
-    4 x 6 in sheet.
+    sit, nap); adding one means adding a pose to `ACTS` and to the
+    `turns` of `SMISKIS`. In "christmas" (`winter.js`) it is a snowy
+    evening with a string of lights, a small pine and caramel puppies
+    with a robin, all original characters (keep them so: no Peanuts or
+    other borrowed ones on the public site); they live by the same rules
+    as the smiskis (`Smiski.open` takes a cast) with `ACTS` and drawing
+    of their own. Pinching and opening the fingers makes a koi, a smiski
+    or a puppy (a mouse presses and drags); one already there can be
+    picked up, pulled out of the picture or clicked away, and "clear"
+    empties the booth; a peace sign, the red mark or space takes four
+    photos. `photobooth.js` finds hands, faces and the person's outline
+    with MediaPipe, loaded from a CDN only after "step in"; no picture
+    leaves the page. `paint.js` holds the paintings (the koi copied from
+    the music page, a lily and a bubble that are resting) and the ragged
+    edge every picture has. The strip is 2 x 6 in at 600 dpi, and prints
+    twice on a 4 x 6 in sheet.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the

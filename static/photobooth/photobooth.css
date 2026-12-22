@@ -192,6 +192,13 @@ body:not([data-state="idle"]) .enter { display: none; }
     transition: transform 0.2s ease;
 }
 
+/* on a phone the three words have a line to themselves */
+@media (max-width: 620px) {
+    .tools { grid-template-columns: 1fr 48px 1fr; row-gap: 6px; }
+    .choices { grid-column: 1 / -1; justify-content: center; }
+    .shutter { grid-column: 2; }
+}
+
 .shutter:hover { transform: scale(1.06); }
 .shutter:active { transform: scale(0.94); }
 
