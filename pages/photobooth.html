@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>photo booth · emily xie</title>
+    <meta name="description" content="A small photo booth in a koi pond. Pinch your fingers to make koi that swim through your reflection, then take a strip of four photos.">
+    <meta name="theme-color" content="#d6e5df">
+
+    <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
+    <link rel="stylesheet" href="../css/header.css?v=2">
+    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=7">
+</head>
+
+<body data-state="idle">
+
+    <!-- the same on every inner page: css/header.css -->
+    <header class="site-head">
+        <a class="site-name" href="../index.html">emily xie</a>
+        <nav class="site-nav" aria-label="pages">
+            <a href="./resume.html">resume</a>
+            <a href="./ghiblify.html">ghiblify</a>
+            <a href="./music.html">make music</a>
+            <a href="./photobooth.html" aria-current="page">photo booth</a>
+        </nav>
+    </header>
+
+    <div class="grain" aria-hidden="true"></div>
+
+    <h1 class="sr-only">photo booth</h1>
+
+    <!-- the booth: a small window of water that shows you, once you step in
+         (static/photobooth/photobooth.js) -->
+    <main class="booth" id="booth">
+        <div class="glass">
+            <canvas id="stage" width="1040" height="780" role="img" aria-label="you, reflected in a koi pond"></canvas>
+            <canvas id="marks" width="1040" height="780" aria-hidden="true"></canvas>
+            <button type="button" class="enter" id="enter">step in</button>
+            <p class="count" id="count" aria-hidden="true"></p>
+            <div class="flash" id="flash" aria-hidden="true"></div>
+        </div>
+
+        <div class="tools">
+            <div class="choices" role="group" aria-label="which booth">
+                <button type="button" data-choose="pond" aria-pressed="true">pond</button>
+                <button type="button" data-choose="smiski" aria-pressed="false">smiski</button>
+            </div>
+            <button type="button" class="shutter" id="shutter" aria-label="take four photos"></button>
+            <button type="button" id="clear">clear</button>
+        </div>
+
+        <p class="hint" id="hint" role="status">a photo booth in the pond. your camera stays on this page.</p>
+    </main>
+
+    <!-- the strip, once four photos are taken -->
+    <section class="result" id="result" aria-label="your photos" tabindex="-1" hidden>
+        <div class="slot"><img id="strip" alt="a strip of your four photos"></div>
+        <div class="result-links">
+            <button type="button" id="save">save</button>
+            <button type="button" id="print">print</button>
+            <button type="button" id="again">again</button>
+        </div>
+    </section>
+
+    <!-- only on paper: two strips side by side on a 4 x 6 inch sheet -->
+    <div class="sheet" id="sheet" aria-hidden="true"></div>
+
+    <noscript>
+        <p class="hint">the booth needs javascript.</p>
+    </noscript>
+
+    <script src="../js/header.js?v=1"></script>
+    <script src="../static/photobooth/paint.js?v=6"></script>
+    <script src="../static/photobooth/water.js?v=7"></script>
+    <script src="../static/photobooth/smiski.js?v=9"></script>
+    <script src="../static/photobooth/photobooth.js?v=20"></script>
+</body>
+
+</html>

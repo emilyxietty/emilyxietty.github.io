@@ -84,6 +84,28 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     under its surface (`drawUnder`), and so are the koi, one for each note of
     the right hand (`moveFish`). The left hand's chords are the drops.
     `music.html?sound=hands` (or `keys`, `ocarina`) opens on that sound.
+  - `photobooth.html` (`static/photobooth/`): a photo booth with two
+    rooms, chosen by the words under the window. In "pond" the camera's
+    whole picture, room included, is a softly lit reflection on moving
+    water (`water.js`, WebGL: `kind` is the filter; Emily wants it light
+    and cute, with no cut-out edges and her background kept), and koi
+    swim under the surface through it, all one way round, keeping apart,
+    bending as they turn, staying inside the picture and off faces. In
+    "smiski" (`smiski.js`) the lights are low and small glowing figures,
+    drawn from scratch each frame on a few joints, sit on the person's
+    head, stand behind them, walk along their shoulders and do things
+    (`ACTS`: walk, hoop, cheer, stack, thumb, sweater, think, teach,
+    sit, nap); adding one means adding a pose to `ACTS` and to `TURNS`.
+    Pinching and opening the fingers makes a koi or a smiski (a mouse
+    presses and drags); one already there can be picked up, pulled out
+    of the picture or clicked away, and "clear" empties the booth; a
+    peace sign, the red mark or space takes four photos. `photobooth.js`
+    finds hands, faces and the person's outline with MediaPipe, loaded
+    from a CDN only after "step in"; no picture leaves the page.
+    `paint.js` holds the paintings (the koi copied from the music page,
+    a lily and a bubble that are resting) and the ragged edge every
+    picture has. The strip is 2 x 6 in at 600 dpi, and prints twice on a
+    4 x 6 in sheet.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
