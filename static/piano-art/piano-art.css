@@ -65,6 +65,16 @@ body {
    moving light (piano-art.js draws on both) */
 .paper-air { pointer-events: none; }
 
+/* the water the hands play in (drops.js): between the two sheets, and only
+   there while the hands are the sound */
+.water-play {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
 /* The water moving: a clear layer of light and shade over the sheet, drawn
    live by piano-art.js. */
 .water-light {
@@ -182,6 +192,7 @@ body {
 
 :root {
     --keys: clamp(96px, 16vh, 132px);
+    --foot: 46px;                                   /* the options, along the bottom under the instrument */
     --raise: 0px;                                   /* how much higher everything above the keys sits (the ocarina is taller) */
 }
 
@@ -189,7 +200,7 @@ body {
 .keys {
     position: fixed;
     left: 50%;
-    bottom: 0;
+    bottom: var(--foot);
     z-index: 4;
     width: min(100% - 48px, 600px);
     height: var(--keys);
@@ -244,7 +255,7 @@ body {
 /* ivory left almost bare, a pen-grey edge where the wash dried, and the
    note's colour pooled at the foot */
 .key-white::before {
-    border-radius: 8px 8px 0 0;
+    border-radius: 8px 8px 7px 7px;
     background-color: rgba(253, 250, 243, 0.82);
     background-image:
         radial-gradient(130% 46% at 50% 104%, rgba(var(--pig), 0.42), rgba(var(--pig), 0) 72%),
@@ -292,11 +303,11 @@ body {
 
 .key-black.is-down::before { background-color: rgba(var(--pig), 0.85); }
 
-/* above the keys: what they sound, and which octave they are playing */
+/* below the keys: what they sound, and which octave they are playing */
 .keys-bar {
     position: fixed;
     left: 50%;
-    bottom: calc(var(--keys) + var(--raise) + 8px);
+    bottom: 12px;
     z-index: 4;
     display: flex;
     align-items: center;
@@ -341,7 +352,7 @@ body {
 
 .keys-octaves span { margin-right: 0.6ch; opacity: 0.5; }
 
-/* the three sounds: piano, beats, ocarina, each with the letter that chooses it */
+/* the sounds: piano, ocarina, hands, each with the letter that chooses it */
 .keys-sounds {
     display: flex;
     align-items: baseline;
@@ -359,13 +370,15 @@ body {
 
 /* on a phone or tablet: full width, no letters, a slider for the octave */
 @media (hover: none) and (pointer: coarse) {
-    :root { --keys: clamp(112px, 21vh, 156px); }
+    :root {
+        --keys: clamp(112px, 21vh, 156px);
+        --foot: calc(env(safe-area-inset-bottom, 0px) + 80px);
+    }
 
     .keys {
         left: 0;
         width: 100%;
-        height: calc(var(--keys) + env(safe-area-inset-bottom, 0px));
-        padding: 0 5px env(safe-area-inset-bottom, 0px);
+        padding: 0 5px;
         transform: none;
     }
 
@@ -378,7 +391,7 @@ body {
 
     .keys-bar {
         left: 0;
-        bottom: calc(var(--keys) + var(--raise) + env(safe-area-inset-bottom, 0px) + 10px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
         flex-wrap: wrap;
         justify-content: flex-start;
         width: 100%;
@@ -534,14 +547,13 @@ body {
     .help dl > div { grid-template-columns: 11ch 1fr; }
 }
 
-/* with the keyboard along the bottom, the hint and the "?" sit above it
+/* the hint sits above the instrument, and the "?" beside the options
    (last in the file, so it wins over their own rules above) */
-.hint { bottom: calc(var(--keys) + var(--raise) + 52px); }
-.help-btn { bottom: calc(var(--keys) + var(--raise) + 10px); }
+.hint { bottom: calc(var(--foot) + var(--keys) + var(--raise) + 16px); }
+.help-btn { bottom: 10px; }
 
 @media (hover: none) and (pointer: coarse) {
-    .hint { bottom: calc(var(--keys) + var(--raise) + 104px); }
-    .help-btn { bottom: calc(var(--keys) + var(--raise) + env(safe-area-inset-bottom, 0px) + 10px); }
+    .help-btn { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
 }
 
 /* ─── the ocarina: what the keys become when it is the sound ──────── */
@@ -557,7 +569,7 @@ body {
 }
 
 .keys.is-ocarina {
-    bottom: 12px;
+    bottom: calc(var(--foot) + 6px);
     width: min(100% - 40px, 500px);
     height: var(--oc);
     color: #f6f3df;
@@ -649,7 +661,6 @@ body {
     .keys.is-ocarina {
         left: 6px;
         right: 6px;
-        bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
         width: auto;
         padding: 0;
     }
@@ -657,4 +668,85 @@ body {
     .is-ocarina .keys-row { inset: 0 11% 0 6%; }
     .is-ocarina .key { --grow: 1.08; }
     .is-ocarina .key-black { width: 9%; --grow: 1.2; }
+}
+
+/* ─── hands: no keys, only the water (hands.js) ───────────────────── */
+
+.sound-hands { --keys: 0px; }
+
+.sound-hands .keys,
+.sound-hands .hint,
+.sound-hands .keys-octaves,
+.sound-hands .keys-slide { display: none; }
+
+/* one line at a time, saying what a hand could do next */
+.hands-say {
+    text-wrap: balance;
+    position: fixed;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: calc(var(--foot) + 22px);
+    z-index: 1;
+    margin: 0;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+}
+
+.hands-say.is-on { opacity: 0.75; }
+
+/* the sheet explains the hands while they are the sound, and the keys while they are not */
+.help-hands { display: none !important; }
+.sound-hands .help dl > div { display: none; }
+.sound-hands .help dl > .help-hands { display: grid !important; }
+
+@media (hover: none) and (pointer: coarse) {
+    .sound-hands { --foot: calc(env(safe-area-inset-bottom, 0px) + 46px); }
+}
+
+/* what the camera sees, with the hands mapped over it (hands.js): a faded
+   print in the corner, soft at its edges */
+:root { --print: clamp(200px, 24vw, 340px); }
+
+.hands-picture {
+    position: fixed;
+    left: var(--edge);
+    bottom: 66px;
+    z-index: 2;
+    width: var(--print);
+    aspect-ratio: 4 / 3;
+    border-radius: 22px;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: 0 0 0 1px rgba(60, 58, 57, 0.12), 0 0 18px 6px rgba(240, 245, 241, 0.55);
+    transition: opacity 0.6s ease, visibility 0.6s;
+}
+
+.hands-picture.is-on { opacity: 1; visibility: visible; }
+
+.hands-picture video,
+.hands-picture canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.hands-picture video {
+    object-fit: cover;
+    transform: scaleX(-1);
+    filter: grayscale(0.55) sepia(0.12) contrast(0.82) brightness(1.14);
+    opacity: 0.8;
+}
+
+@media (min-width: 981px) {
+    .hands-say { left: calc(var(--print) + var(--edge) * 2); right: calc(var(--print) + var(--edge) * 2); }
+}
+
+/* no room beside the words at the bottom: it goes under the name instead */
+@media (max-width: 980px) {
+    .hands-picture { top: 64px; bottom: auto; width: 152px; border-radius: 16px; }
 }

@@ -7,12 +7,11 @@
  * notes from C up to the D above the next C, and their sharps are on the row
  * above them (w e, t y u, o p), as a piano's black keys sit above the white.
  * The number keys 1 to 7 choose the octave; 4 puts middle C under a. The
- * keys can sound three ways: z makes them a piano, x a drum kit (beats), and
- * c an ocarina, whose notes sing for as long as a key is held. With the
- * ocarina the keyboard becomes an ocarina, lily pads float on the water,
- * and the notes are fairies and frogs that make for them. Holding shift
- * also turns them into the drum kit for as long as it is held, and caps lock
- * keeps it that way.
+ * keys can sound two ways: z makes them a piano, and x an ocarina, whose
+ * notes sing for as long as a key is held. With the ocarina the keyboard
+ * becomes an ocarina, lily pads float on the water, and the notes are fairies
+ * and frogs that make for them. c puts the keyboard away and lets the camera
+ * watch your hands instead: that is all in hands.js.
  * While the mouse is moving, typed notes land (and sound) where it is.
  * Each mark carries its note in pen (f5, c#4), and each note has its own
  * colour. Touch and mouse on the water play the white notes: left to right
@@ -22,7 +21,7 @@
  * The picture is the koi pond seen from above. A white key is an ivory koi
  * marked in the note's colour that darts off and swims away; a black key floats a lily pad,
  * now and then with a white lily on it; every note sends one ring of pen dots
- * across the water, and a beat is only its ring, with the drum's name.
+ * across the water.
  * The koi and lilies are painted the way js/pond.js paints them: flat washes
  * first, then pen work in characters. Everything fades, and the water goes
  * back to being empty.
@@ -71,20 +70,19 @@
   var DARK = PIGMENTS.map(function (c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] < 95; });
 
   /* The keys: nine white notes on the home row, the sharps on the row above
-     each sitting after the white key it follows, and a drum for each when
-     shift is held. */
+     each sitting after the white key it follows. */
   var WHITE_KEYS = 'asdfghjkl';                     // c d e f g a b c d
   var STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14];       // semitones above the octave's c
   var SHARP_KEYS = { w: 0, e: 1, t: 3, y: 4, u: 5, o: 7, p: 8 };   // letter -> the white key it follows
-  var WHITE_KIT = ['kick', 'snare', 'hat', 'open', 'tomlow', 'tommid', 'tomhigh', 'clap', 'crash'];
-  var SHARP_KIT = { w: 'rim', e: 'shaker', t: 'bell', y: 'wood', u: 'congalow', o: 'congahigh', p: 'tamb' };
   var OCT_MIN = 1, OCT_MAX = 7;
   var octave = 4;        // the octave the home row plays: 4 is middle C under a
   var onOctave = null;   // the keyboard on screen asks to be told when it changes
 
-  /* what the keys sound: the piano, the drum kit, or an ocarina. z, x and c
-     choose, and so do the three words above the keyboard */
-  var MODES = [['piano', 'z'], ['beats', 'x'], ['ocarina', 'c']];
+  /* what the keys sound: the piano or an ocarina; or no keys at all, and your
+     hands in the air (hands.js). z, x and c choose, and so do the words below
+     the keyboard */
+  var MODES = [['piano', 'z'], ['ocarina', 'x'], ['hands', 'c']];
+  var MODE_KEYS = { KeyZ: 'piano', KeyX: 'ocarina', KeyC: 'hands' };
   var mode = 'piano';
   var onMode = null;     // the keyboard on screen asks to be told when it changes
 
@@ -92,9 +90,34 @@
     if (m === mode) return;
     mode = m;
     if (onMode) onMode();
+    if (pond.onMode) pond.onMode(m);
+    keepAddress();
     kick();                // the ocarina's lily pads come and go
   }
+
+  /* A link can open the page on one of them: music.html?sound=keys, ocarina or
+     hands (the word below the keyboard, piano, does as well as keys). The
+     address follows the choice, so it can be copied. */
+  var LINKS = { keys: 'piano', piano: 'piano', ocarina: 'ocarina', hands: 'hands' };
+  function askedFor() {
+    var m = /[?&]sound=([a-z]+)/i.exec(win.location.search), name = m ? m[1].toLowerCase() : '';
+    return LINKS.hasOwnProperty(name) ? LINKS[name] : 'piano';
+  }
+  function keepAddress() {
+    var u;
+    if (askedFor() === mode && /[?&]sound=/.test(win.location.search)) return;     // it says so already
+    try {
+      u = new URL(win.location.href);
+      u.searchParams.set('sound', mode === 'piano' ? 'keys' : mode);
+      win.history.replaceState(win.history.state, '', u.href);
+    } catch (e) { /* the address stays as it was */ }
+  }
   var MAX_MARKS = 70;
+
+  /* what hands.js borrows from this file (filled in at the end), and the two
+     things it gives back: `onMode`, told when the sound changes, and `frame`,
+     which draws and sounds the hands and says whether it has more to do */
+  var pond = win.Pond = {};
 
   var byCode = {};       // KeyboardEvent.code -> key
   var whiteKeys = [];    // the white keys, low to high, for pointing
@@ -103,14 +126,14 @@
     var i, ch, def;
     for (i = 0; i < WHITE_KEYS.length; i++) {
       ch = WHITE_KEYS.charAt(i);
-      def = { ch: ch, white: true, col: i, semi: STEPS[i], drum: WHITE_KIT[i] };
+      def = { ch: ch, white: true, col: i, semi: STEPS[i] };
       byCode['Key' + ch.toUpperCase()] = def;
       whiteKeys.push(def);
       allKeys.push(def);
     }
     for (ch in SHARP_KEYS) {
       if (!SHARP_KEYS.hasOwnProperty(ch)) continue;
-      def = { ch: ch, white: false, col: SHARP_KEYS[ch] + 0.5, semi: STEPS[SHARP_KEYS[ch]] + 1, drum: SHARP_KIT[ch] };
+      def = { ch: ch, white: false, col: SHARP_KEYS[ch] + 0.5, semi: STEPS[SHARP_KEYS[ch]] + 1 };
       byCode['Key' + ch.toUpperCase()] = def;
       allKeys.push(def);
     }
@@ -542,14 +565,15 @@
   /* a koi is drawn in thin slices across its length, each pushed sideways by
      a wave that runs from head to tail, so the one painting can swim */
   var SLICES = 20;
-  function swim(m, alpha) {
+  function swim(m, alpha, scale) {                    // `scale`: canvas px to a css px, if not the page's own
     if (alpha <= 0.004) return;
+    scale = scale || DPR;
     var b = m.b, k = m.len / b.L;
-    var cs = Math.cos(m.th + Math.PI) * k * DPR, sn = Math.sin(m.th + Math.PI) * k * DPR;
+    var cs = Math.cos(m.th + Math.PI) * k * scale, sn = Math.sin(m.th + Math.PI) * k * scale;
     var pw = Math.ceil(b.c.width / SLICES), i, sx, u, off;
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = alpha;
-    ctx.setTransform(cs, sn, -sn, cs, m.px * DPR, m.py * DPR);
+    ctx.setTransform(cs, sn, -sn, cs, m.px * scale, m.py * scale);
     for (i = 0; i < SLICES; i++) {
       sx = i * pw;
       if (sx >= b.c.width) break;
@@ -790,7 +814,7 @@
   }
 
   function layRafts() {
-    var n = Math.round(clamp(W * H / 95000, 5, 10)), top = 100, bottom = Math.max(top + 180, H - 370);
+    var n = Math.round(clamp(W * H / 95000, 5, 10)), top = 100, bottom = Math.max(top + 180, H - 416);
     var tries = 0, x, y, r;
     function clear(o) { return Math.hypot(o.x - x, o.y - y) > (o.r + r) * 1.2; }
     rafts = [];
@@ -1164,20 +1188,18 @@
     return a;
   }
 
-  function spawn(key, x, y, beat) {
+  function spawn(key, x, y) {
     var k = S * key.size * rnd(0.92, 1.08);
-    /* a beat leaves only a ring and the drum's name */
     var m = {
-      kind: beat ? 'beat' : mode === 'ocarina' ? (key.def.white ? 'fairy' : 'frog') : key.kind, pig: key.pig, ch: beat ? beat.label : key.label,
+      kind: mode === 'ocarina' ? (key.def.white ? 'fairy' : 'frog') : key.kind, pig: key.pig, ch: key.label,
       x: x, y: y, k: k, born: now(), rot: rnd(0, TAU), spin: rnd(-0.3, 0.3)
     };
     var i;
 
     m.pale = DARK[m.pig] && (m.kind === 'pad' || m.kind === 'stroke');
-    if (m.kind === 'rest' || m.kind === 'beat') {
+    if (m.kind === 'rest') {
       m.life = 4.5;
-      m.big = beat ? beat.size : 1;
-      m.ring = dots(beat ? Math.round(14 * beat.size) : 12);
+      m.ring = dots(12);
     } else if (m.kind === 'koi') {
       m.life = 11;
       m.b = pick(kois, m.pig, makeKoi, PIGMENTS[m.pig]);
@@ -1344,7 +1366,7 @@
     if (m.ring) {
       u = t / 4.5;
       if (u < 1) {
-        r = m.kind === 'rest' || m.kind === 'beat' ? (8 + 44 * S * easeOut(u)) * (m.big || 1) : R * (0.4 + 1.2 * easeOut(u));
+        r = m.kind === 'rest' ? 8 + 44 * S * easeOut(u) : R * (0.4 + 1.2 * easeOut(u));
         a = 0.55 * Math.pow(1 - u, 1.6) * smooth(t / 0.25);
         for (i = 0; i < m.ring.length; i++) {
           g = m.ring[i];
@@ -1499,14 +1521,14 @@
     var rings = new Float32Array(48);
     function paint() {
       var n = 0, i, m, age, t = now();
-      if (ok) {
+      if (ok && !pond.covered) {
         /* the newest notes each send out a wave that widens and dies in three seconds */
         for (i = marks.length - 1; i >= 0 && n < 12 && !still; i--) {
           m = marks[i]; age = t - m.born;
           if (age > 3) continue;
           rings[n * 4] = m.x; rings[n * 4 + 1] = m.y;
           rings[n * 4 + 2] = 16 + 150 * age;
-          rings[n * 4 + 3] = Math.pow(1 - age / 3, 1.5) * Math.min(1, age / 0.08) * (m.big || 1);
+          rings[n * 4 + 3] = Math.pow(1 - age / 3, 1.5) * Math.min(1, age / 0.08);
           n++;
         }
         for (; n < 12; n++) rings[n * 4 + 3] = 0;
@@ -1642,19 +1664,20 @@
       c.globalCompositeOperation = 'source-over';
     });
     ctx = water;
-    if (marks.length || scene > 0 || mode === 'ocarina') win.requestAnimationFrame(frame);
+    var hands = pond.frame ? pond.frame(t, dt) : false;
+    if (marks.length || scene > 0 || mode === 'ocarina' || hands) win.requestAnimationFrame(frame);
     else running = false;
   }
 
   function kick() {
-    if (running || !(marks.length || scene > 0 || mode === 'ocarina')) return;
+    if (running || !(marks.length || scene > 0 || mode === 'ocarina' || mode === 'hands')) return;
     running = true;
     win.requestAnimationFrame(frame);
   }
 
   /* ─── the sound: a soft, felted piano with the pedal down ──────── */
 
-  var ac = null, bus = null, dry = null, wave = null, reed = null;
+  var ac = null, bus = null, wave = null, reed = null;
 
   function audio() {
     if (ac) {
@@ -1695,15 +1718,6 @@
     bus.connect(send);
     send.connect(room);
     room.connect(out);
-
-    /* the drums stand nearer: less of the room than the piano has */
-    dry = ac.createGain();
-    dry.gain.value = 0.5;
-    dry.connect(out);
-    var nearRoom = ac.createGain();
-    nearRoom.gain.value = 0.14;
-    dry.connect(nearRoom);
-    nearRoom.connect(room);
 
     /* a few gentle overtones: more bell than hammer */
     var re = new Float32Array([0, 0, 0, 0, 0, 0, 0]);
@@ -1908,23 +1922,7 @@
 
   function hush(voice) { if (voice && voice.stop) voice.stop(); }
 
-  /* ─── beats: the keys as percussion ────────────────────────────── */
-
-  /* which drum each key is: the kit along the home row, the hand percussion
-     on the row above (WHITE_KIT and SHARP_KIT, by the keys) */
-  var LABEL = {
-    kick: 'kick', snare: 'snare', hat: 'hat', open: 'open hat', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom',
-    rim: 'rim', clap: 'clap', shaker: 'shaker', bell: 'bell', wood: 'wood', congalow: 'conga', congahigh: 'conga',
-    tamb: 'tamb', crash: 'crash'
-  };
-  var WEIGHT = { kick: 1.6, tomlow: 1.35, tommid: 1.25, tomhigh: 1.15, crash: 1.7, snare: 1.2 };
-
-  function beatOf(key) {
-    var drum = key.def.drum;
-    return { drum: drum, label: LABEL[drum], size: WEIGHT[drum] || 1 };
-  }
-
-  var hiss = null;       // a second of white noise, shared by everything that hisses
+  var hiss = null;       // a second of white noise, for the ocarina's breath
   function breath() {
     var n, d, i;
     if (!hiss) {
@@ -1935,110 +1933,18 @@
     }
     return hiss;
   }
-  function noise(t, len) {
-    var src = ac.createBufferSource();
-    src.buffer = breath();
-    src.loop = true;
-    src.start(t, Math.random());
-    src.stop(t + len + 0.05);
-    return src;
-  }
-  function tone(type, t, len, f0, f1, glide) {
-    var o = ac.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + glide);
-    o.start(t);
-    o.stop(t + len);
-    return o;
-  }
-  function through(type, freq, q, src) {
-    var f = ac.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    src.connect(f);
-    return f;
-  }
-  /* shape a sound into a hit: up in `attack`, away in `decay` */
-  function strike(node, pan, t, peak, attack, decay) {
-    var g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-    node.connect(g);
-    out(g, pan, dry);
-    win.setTimeout(function () { g.disconnect(); }, (t - ac.currentTime + attack + decay + 0.4) * 1000);
-  }
-
-  function drum(name, midi, pan) {
-    if (!audio() || !awake(function () { drum(name, midi, pan); })) return;
-    var t = ac.currentTime, f, b;
-    function tom(hz) { strike(tone('sine', t, 0.5, hz * 1.7, hz, 0.09), pan, t, 0.75, 0.003, 0.32); }
-    function conga(hz) { strike(tone('sine', t, 0.3, hz * 1.25, hz, 0.03), pan, t, 0.6, 0.002, 0.2); }
-    switch (name) {
-      case 'kick':
-        strike(tone('sine', t, 0.6, 150, 42, 0.11), pan, t, 0.95, 0.003, 0.42);
-        strike(tone('triangle', t, 0.1, 320, 70, 0.03), pan, t, 0.3, 0.001, 0.05);
-        break;
-      case 'snare':
-        strike(through('bandpass', 1900, 0.8, noise(t, 0.25)), pan, t, 0.55, 0.002, 0.17);
-        strike(tone('triangle', t, 0.15, 200, 140, 0.06), pan, t, 0.35, 0.002, 0.09);
-        break;
-      case 'hat': strike(through('highpass', 7500, 0.7, noise(t, 0.08)), pan, t, 0.3, 0.001, 0.045); break;
-      case 'open': strike(through('highpass', 6500, 0.7, noise(t, 0.4)), pan, t, 0.26, 0.002, 0.32); break;
-      case 'tomlow': tom(82); break;
-      case 'tommid': tom(110); break;
-      case 'tomhigh': tom(147); break;
-      case 'clap':
-        [0, 0.012, 0.026].forEach(function (d, i) {
-          strike(through('bandpass', 1300, 1.2, noise(t + d, 0.2)), pan, t + d, 0.42, 0.001, i < 2 ? 0.02 : 0.16);
-        });
-        break;
-      case 'rim':
-        strike(tone('triangle', t, 0.06, 820), pan, t, 0.42, 0.001, 0.035);
-        strike(tone('square', t, 0.04, 1750), pan, t, 0.1, 0.001, 0.02);
-        break;
-      case 'shaker': strike(through('highpass', 5200, 0.7, noise(t, 0.12)), pan, t, 0.24, 0.018, 0.07); break;
-      case 'bell':
-        b = through('bandpass', 900, 2, tone('square', t, 0.4, 540));
-        tone('square', t, 0.4, 805).connect(b);
-        strike(b, pan, t, 0.22, 0.002, 0.26);
-        break;
-      case 'wood': strike(tone('sine', t, 0.1, 1050, 900, 0.03), pan, t, 0.5, 0.001, 0.06); break;
-      case 'congalow': conga(196); break;
-      case 'congahigh': conga(262); break;
-      case 'tamb':
-        strike(through('highpass', 8500, 0.7, noise(t, 0.2)), pan, t, 0.22, 0.001, 0.12);
-        strike(through('highpass', 8500, 0.7, noise(t + 0.03, 0.15)), pan, t + 0.03, 0.14, 0.001, 0.09);
-        break;
-      case 'crash': strike(through('highpass', 4200, 0.5, noise(t, 1.3)), pan, t, 0.24, 0.003, 1.1); break;
-      default:
-        /* a mallet: the key's own note, struck on wood */
-        f = 440 * Math.pow(2, (midi - 69) / 12);
-        strike(tone('sine', t, 0.9, f), pan, t, 0.5, 0.002, 0.55 - 0.25 * clamp((midi - 42) / 45, 0, 1));
-        strike(tone('sine', t, 0.2, f * 4), pan, t, 0.12, 0.001, 0.07);
-    }
-  }
 
   /* ─── playing ──────────────────────────────────────────────────── */
 
-  /* shift, or caps lock, makes any key a beat for as long as it is on */
-  function drums(e) {
-    return mode === 'beats' || e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock'));
-  }
-
-  /* `beats`: play the key as percussion instead of as a note (true, or the
-     beat itself). An ocarina's note is handed back, so it can be let go. */
-  function note(key, x, y, beats) {
-    var beat = beats === true ? beatOf(key) : beats || null, voice = null;
+  /* An ocarina's note is handed back, so it can be let go. */
+  function note(key, x, y) {
+    var voice = null;
     resize();                                   // no-op unless the size changed unnoticed
     var pan = clamp((x / W - 0.5) * 1.4, -0.7, 0.7);
-    if (beat) drum(beat.drum, key.midi, pan);
-    else if (key.midi == null) voice = null;
+    if (key.midi == null) voice = null;
     else if (mode === 'ocarina') voice = blow(key.midi, pan);
     else play(key.midi, pan);
-    spawn(key, x, y, beat);
+    spawn(key, x, y);
     kick();
     if (!played) {
       played = true;
@@ -2114,8 +2020,8 @@
       return;
     }
     /* z, x and c choose what the keys sound */
-    if (e.code === 'KeyZ' || e.code === 'KeyX' || e.code === 'KeyC') {
-      setMode(e.code === 'KeyZ' ? 'piano' : e.code === 'KeyX' ? 'beats' : 'ocarina');
+    if (MODE_KEYS.hasOwnProperty(e.code)) {
+      setMode(MODE_KEYS[e.code]);
       return;
     }
     var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null;
@@ -2124,7 +2030,7 @@
     e.preventDefault();
     resize();
     var p = apart(placeOf(key), key);
-    held[e.code] = note(key, p[0], p[1], drums(e)) || true;
+    held[e.code] = note(key, p[0], p[1]) || true;
   });
 
   win.addEventListener('keyup', function (e) { release(e.code); });
@@ -2142,10 +2048,11 @@
 
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (mode === 'hands') return;                  // the water belongs to the hands
     var p = pointerXY(e), key = keyAt(p[0], p[1]);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
     e.preventDefault();
-    fingers[e.pointerId] = { midi: key.midi, voice: note(key, p[0], p[1], drums(e)) };
+    fingers[e.pointerId] = { midi: key.midi, voice: note(key, p[0], p[1]) };
   });
 
   /* drag a finger through the water: each new note it reaches plays, taking over from the last */
@@ -2156,7 +2063,7 @@
     if (key.midi === f.midi) return;
     hush(f.voice);
     f.midi = key.midi;
-    f.voice = note(key, p[0], p[1], mode === 'beats');
+    f.voice = note(key, p[0], p[1]);
   });
 
   function lift(e) {
@@ -2193,24 +2100,17 @@
   /* A piano keyboard lies along the bottom of the page: the nine white keys
      and their sharps. On a computer each key carries the letter that plays
      it above its note, typing lights the key up, it can be clicked, and the
-     octaves 1 to 7 are listed above it with the current one marked. On a
+     octaves 1 to 7 are listed below it with the current one marked. On a
      phone or tablet the letters are left off, a finger can slide along the
-     keys, and a slider chooses the octave. Beside the octaves (above them on
-     a phone) are the three sounds, piano, beats and ocarina, with the one in
+     keys, and a slider chooses the octave. Beside the octaves (over them on
+     a phone) are the sounds, piano, ocarina and hands, with the one in
      use marked; on a computer each has its letter, z, x or c.
      piano-art.css lays out both. */
   function buildKeys() {
-    var touch = win.matchMedia && win.matchMedia('(hover: none) and (pointer: coarse)');
-    var SHORT = { snare: 'snr', tomlow: 'tom', tommid: 'tom', tomhigh: 'tom', crash: 'crsh', shaker: 'shk', congalow: 'cga', congahigh: 'cga' };
     var box = doc.createElement('div'), row = doc.createElement('div'), bar = doc.createElement('div');
     var sounds = doc.createElement('div'), nums = doc.createElement('div'), slide = doc.createElement('label');
     var range = doc.createElement('input'), readout = doc.createElement('span');
-    var shift = false, down = {}, sung = {}, all = [], byCh = {}, i, b;
-
-    /* the keys show drums while they would play them: in beats, or with shift held */
-    function beats() { return mode === 'beats' || shift; }
-
-    function isTouch() { return !!(touch && touch.matches); }
+    var down = {}, sung = {}, all = [], byCh = {}, i, b;
 
     /* The keys are painted, not drawn: each is a wash with an edge that
        wanders and pigment that took unevenly to the paper. Three filters
@@ -2355,8 +2255,8 @@
     function label() {
       all.forEach(function (e) {
         var key = noteOf(e.def, octave);
-        e.lastChild.textContent = beats() ? SHORT[e.def.drum] || e.def.drum : key.label;
-        e.setAttribute('aria-label', (beats() ? LABEL[e.def.drum] : key.label) + ' (' + e.def.ch + ')');
+        e.lastChild.textContent = key.label;
+        e.setAttribute('aria-label', key.label + ' (' + e.def.ch + ')');
       });
       for (i = 0; i < nums.children.length; i++) {
         nums.children[i].setAttribute('aria-pressed', nums.children[i].value === String(octave) ? 'true' : 'false');
@@ -2366,16 +2266,11 @@
       for (i = 0; i < sounds.children.length; i++) {
         sounds.children[i].setAttribute('aria-pressed', sounds.children[i].value === mode ? 'true' : 'false');
       }
-      box.classList.toggle('is-beats', beats());
       /* the keyboard is an ocarina while the ocarina is the sound */
       box.classList.toggle('is-ocarina', mode === 'ocarina');
       doc.documentElement.classList.toggle('sound-ocarina', mode === 'ocarina');
+      doc.documentElement.classList.toggle('sound-hands', mode === 'hands');
       if (mode === 'ocarina') paintOcarina();
-    }
-    function setShift(on) {
-      if (on === shift) return;
-      shift = on;
-      label();
     }
 
     box.className = 'keys';
@@ -2383,7 +2278,7 @@
     row.className = 'keys-row';
     box.appendChild(row);
 
-    /* above the keys: what they sound (piano, beats or ocarina), and the
+    /* below the keys: what they sound (piano, ocarina or hands), and the
        octaves (numbers on a computer, a slider on a phone) */
     bar.className = 'keys-bar';
     sounds.className = 'keys-sounds';
@@ -2455,9 +2350,7 @@
       target.classList.add('is-down');
       key = noteOf(target.def, octave);
       p = apart(homeOf(key), key);
-      /* with a mouse, shift (or caps lock) makes it a beat, as it does when typing */
-      if (!isTouch()) setShift(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
-      sung[id] = note(key, p[0], p[1], beats());
+      sung[id] = note(key, p[0], p[1]);
     }
     row.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2477,10 +2370,9 @@
     row.addEventListener('pointerup', lift);
     row.addEventListener('pointercancel', lift);
 
-    /* typing lights the key it plays, and holding shift shows the drums */
+    /* typing lights the key it plays */
     function typed(e, on) {
       var def = byCode.hasOwnProperty(e.code) ? byCode[e.code] : null, el = def ? byCh[def.ch] : null;
-      if (!isTouch()) setShift(e.shiftKey || !!(e.getModifierState && e.getModifierState('CapsLock')));
       if (el && !e.metaKey && !e.ctrlKey && !e.altKey) el.classList.toggle('is-down', on);
     }
     win.addEventListener('keydown', function (e) { typed(e, true); });
@@ -2489,7 +2381,6 @@
       all.forEach(function (e) { e.classList.remove('is-down'); });
       Object.keys(sung).forEach(function (id) { hush(sung[id]); });
       sung = {}; down = {};
-      if (!isTouch()) setShift(false);
     });
 
     doc.body.appendChild(box);
@@ -2508,11 +2399,24 @@
     buildKeys();
     resize();
     win.addEventListener('resize', resize);
+    setMode(askedFor());
     /* the koi and lilies carry pen work: repaint them once the pen's font is in */
     if (doc.fonts && doc.fonts.load) {
       doc.fonts.load("12px 'DM Mono'").then(function () { kois = {}; lilies = {}; wings = {}; frogs = {}; rafts = []; }, function () {});
     }
   }
+
+  pond.rnd = rnd; pond.clamp = clamp; pond.smooth = smooth; pond.easeOut = easeOut; pond.rgba = rgba;
+  pond.PIGMENTS = PIGMENTS; pond.NAMES = NAMES; pond.FONT = FONT;
+  pond.canvas = canvas; pond.air = air;
+  pond.koi = function (pig) { return pick(kois, pig, makeKoi, PIGMENTS[pig]); };
+  pond.swim = function (m, alpha, onto, scale) { var c = ctx; ctx = onto; swim(m, alpha, scale); ctx = c; };
+  pond.ground = function () { return ground; };
+  pond.over = function (yes) { ctx = yes ? sky : water; if (yes) aired = true; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; };
+  pond.pen = pen; pond.dots = dots; pond.now = now;
+  pond.size = function () { return { W: W, H: H, S: S, DPR: DPR }; };
+  pond.audio = audio;
+  pond.bus = function () { return bus; };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
   else start();

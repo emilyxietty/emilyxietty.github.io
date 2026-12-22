@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
     <link rel="stylesheet" href="../css/header.css?v=2">
-    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=13">
+    <link rel="stylesheet" href="../static/piano-art/piano-art.css?v=19">
 </head>
 
 <body>
 
     <!-- the whole page is the instrument: static/piano-art/piano-art.js paints every note here -->
-    <canvas id="paper" role="img" aria-label="a sheet of water. play the keys a to l, or the keyboard at the bottom, to sound a note and leave a mark. the number keys choose the octave, and z, x and c choose a piano, drums or an ocarina."></canvas>
+    <canvas id="paper" role="img" aria-label="a sheet of water. play the keys a to l, or the keyboard at the bottom, to sound a note and leave a mark. the number keys choose the octave, and z, x and c choose a piano, an ocarina or your own hands."></canvas>
     <div class="grain" aria-hidden="true"></div>
 
     <!-- the same on every inner page: css/header.css -->
@@ -50,14 +50,21 @@
             <div class="help-keys"><dt>a to l</dt><dd>the white notes, from c up to the d above the next c</dd></div>
             <div class="help-keys"><dt>w e · t y u · o p</dt><dd>the sharps, each above and between the two notes it sits between</dd></div>
             <div class="help-keys"><dt>1 to 7</dt><dd>choose the octave. 4 puts middle c under a</dd></div>
-            <div class="help-keys"><dt>z x c</dt><dd>what the keys sound: z a piano, x beats (every key a drum), c an ocarina, whose notes last as long as a key is held</dd></div>
-            <div class="help-keys"><dt>shift</dt><dd>hold for beats without leaving the piano or the ocarina. caps lock keeps them on</dd></div>
+            <div class="help-keys"><dt>z x c</dt><dd>what the keys sound: z a piano, x an ocarina, whose notes last as long as a key is held. c puts the keys away and follows your hands</dd></div>
             <div class="help-keys"><dt>mouse</dt><dd>while it moves, notes land under it. click the keys, or click and drag on the water</dd></div>
             <div class="help-touch"><dt>the keys</dt><dd>a piano along the bottom. slide a finger to run along it</dd></div>
             <div class="help-touch"><dt>the slider</dt><dd>chooses the octave, 1 to 7. 4 starts on middle c</dd></div>
-            <div class="help-touch"><dt>piano · beats · ocarina</dt><dd>what the keys sound. beats makes every key a drum; an ocarina's note lasts as long as its key is held</dd></div>
+            <div class="help-touch"><dt>piano · ocarina · hands</dt><dd>what the keys sound. an ocarina's note lasts as long as its key is held</dd></div>
             <div class="help-touch"><dt>the water</dt><dd>tap or drag for white notes. left to right goes up, and the top half is an octave higher</dd></div>
-            <div><dt>on the water</dt><dd>white notes are koi, sharps are lily pads, a beat is a ring with the drum's name</dd></div>
+            <div><dt>on the water</dt><dd>white notes are koi, sharps are lily pads</dd></div>
+            <div class="help-hands"><dt>shapes</dt><dd>one to five fingers are c d e f g. thumb and little finger is a, thumb and first finger is b. notes on the right, each a koi; chords on the left, a drop for each note in them</dd></div>
+            <div class="help-hands"><dt>turn over</dt><dd>the left hand's palm is major and its back is minor. the right hand's notes bend to fit</dd></div>
+            <div class="help-hands"><dt>lean</dt><dd>how much. lean the right hand out and the voice opens from a hum to an ah; lean the left out and more voices join, up to five</dd></div>
+            <div class="help-hands"><dt>height</dt><dd>which octave: low, middle or high. the dashed lines in the small picture are where they change</dd></div>
+            <div class="help-hands"><dt>thumb to finger</dt><dd>with the others up, keeps things. the left holds its chord while you put your hand down; the right plants its note, which sings each time the loop comes round</dd></div>
+            <div class="help-hands"><dt>a fist</dt><dd>rests. two together for a moment clear the water</dd></div>
+            <div class="help-hands"><dt>no camera</dt><dd>press and hold the right of the water to sing, the left for a chord, higher or lower. a quick tap on the right plants the note</dd></div>
+            <div class="help-hands"><dt>the camera</dt><dd>is read on this device. no picture is sent or kept</dd></div>
             <div><dt>with the ocarina</dt><dd>the keys become its holes and lily pads float on the water. white notes are fairies that fly to a pad and rest; sharps are frogs that leap from one pad to another</dd></div>
         </dl>
     </section>
@@ -67,7 +74,9 @@
     </noscript>
 
     <script src="../js/header.js?v=1"></script>
-    <script src="../static/piano-art/piano-art.js?v=17"></script>
+    <script src="../static/piano-art/piano-art.js?v=25"></script>
+    <script src="../static/piano-art/drops.js?v=3"></script>
+    <script src="../static/piano-art/hands.js?v=11"></script>
 </body>
 
 </html>

@@ -62,11 +62,28 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     on plain water, styled inline, with links to the Web Store and GitHub.
   - `music.html` (`static/piano-art/`): a piano that paints; every key
     is a note and a watercolour mark. Its links read "make music". The
-    keys sound as a piano, a drum kit ("beats") or an ocarina: z, x and c,
-    or the three words beside the octaves. With the ocarina the keyboard
+    keys sound as a piano or an ocarina: z and x,
+    or the words under the instrument, beside the octaves. With the ocarina the keyboard
     becomes a painted blue ocarina (`paintOcarina`), lily pads float on
     the water (`rafts`), and notes are fairies and frogs that make for
-    them instead of koi and pads.
+    them instead of koi and pads. "hands" (c) puts the keys away and is
+    played in the air through the camera, all in `static/piano-art/hands.js`
+    (it borrows the water, pen and sound through `window.Pond`): the
+    shape of each hand is c to b (one to five fingers, thumb and little
+    finger, thumb and first finger), a note on the right and a chord on the
+    left, whose palm is major and back minor; leaning a
+    hand outward opens the voice or adds voices to the chord, thumb
+    to finger plants the note or holds the chord, a fist rests, two fists
+    clear, and a hand's height is its octave (low, middle, high). The camera
+    picture in the corner shows how the hands are read. Hands
+    are found by MediaPipe, loaded from a CDN only when the mode is chosen
+    and run on the device. Without a camera, press and hold the water.
+    The water it is played in is `static/piano-art/drops.js` (WebGL 2: a wave
+    equation, and pigment carried on currents): `hit` is a drop landing, `hum`
+    a held note ringing, `press` a wake; the hands are painted
+    under its surface (`drawUnder`), and so are the koi, one for each note of
+    the right hand (`moveFish`). The left hand's chords are the drops.
+    `music.html?sound=hands` (or `keys`, `ocarina`) opens on that sound.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
