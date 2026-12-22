@@ -78,11 +78,11 @@
   var octave = 4;        // the octave the home row plays: 4 is middle C under a
   var onOctave = null;   // the keyboard on screen asks to be told when it changes
 
-  /* what the keys sound: the piano or an ocarina; or no keys at all, and your
-     hands in the air (hands.js). z, x and c choose, and so do the words below
+  /* what is played: your hands in the air and no keys at all (hands.js), which
+     is how the page opens; or keys that sound a piano or an ocarina. z, x and c choose, and so do the words below
      the keyboard */
-  var MODES = [['piano', 'z'], ['ocarina', 'x'], ['hands', 'c']];
-  var MODE_KEYS = { KeyZ: 'piano', KeyX: 'ocarina', KeyC: 'hands' };
+  var MODES = [['hands', 'z'], ['piano', 'x'], ['ocarina', 'c']];
+  var MODE_KEYS = { KeyZ: 'hands', KeyX: 'piano', KeyC: 'ocarina' };
   var mode = 'piano';
   var onMode = null;     // the keyboard on screen asks to be told when it changes
 
@@ -95,17 +95,17 @@
     kick();                // the ocarina's lily pads come and go
   }
 
-  /* A link can open the page on one of them: music.html?sound=keys, ocarina or
-     hands (the word below the keyboard, piano, does as well as keys). The
-     address follows the choice, so it can be copied. */
+  /* A link can open the page on one of them: music.html?sound=hands, keys
+     or ocarina (the word below the keyboard, piano, does as well as keys).
+     Without one it opens on the hands. The address follows the choice, so it can be copied. */
   var LINKS = { keys: 'piano', piano: 'piano', ocarina: 'ocarina', hands: 'hands' };
   function askedFor() {
     var m = /[?&]sound=([a-z]+)/i.exec(win.location.search), name = m ? m[1].toLowerCase() : '';
-    return LINKS.hasOwnProperty(name) ? LINKS[name] : 'piano';
+    return LINKS.hasOwnProperty(name) ? LINKS[name] : 'hands';
   }
   function keepAddress() {
     var u;
-    if (askedFor() === mode && /[?&]sound=/.test(win.location.search)) return;     // it says so already
+    if (askedFor() === mode) return;     // it opens on this already
     try {
       u = new URL(win.location.href);
       u.searchParams.set('sound', mode === 'piano' ? 'keys' : mode);
@@ -2103,7 +2103,7 @@
      octaves 1 to 7 are listed below it with the current one marked. On a
      phone or tablet the letters are left off, a finger can slide along the
      keys, and a slider chooses the octave. Beside the octaves (over them on
-     a phone) are the sounds, piano, ocarina and hands, with the one in
+     a phone) are the sounds, hands, piano and ocarina, with the one in
      use marked; on a computer each has its letter, z, x or c.
      piano-art.css lays out both. */
   function buildKeys() {
@@ -2278,7 +2278,7 @@
     row.className = 'keys-row';
     box.appendChild(row);
 
-    /* below the keys: what they sound (piano, ocarina or hands), and the
+    /* below the keys: what they sound (hands, piano or ocarina), and the
        octaves (numbers on a computer, a slider on a phone) */
     bar.className = 'keys-bar';
     sounds.className = 'keys-sounds';

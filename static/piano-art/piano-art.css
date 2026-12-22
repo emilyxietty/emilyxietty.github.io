@@ -352,7 +352,7 @@ body {
 
 .keys-octaves span { margin-right: 0.6ch; opacity: 0.5; }
 
-/* the sounds: piano, ocarina, hands, each with the letter that chooses it */
+/* the sounds: hands, piano, ocarina, each with the letter that chooses it */
 .keys-sounds {
     display: flex;
     align-items: baseline;
