@@ -5,19 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>photo booth · emily xie</title>
-    <meta name="description" content="A small photo booth in a koi pond. Pinch your fingers to make koi that swim through your reflection, then take a strip of four photos.">
-    <meta name="theme-color" content="#d6e5df">
+    <meta name="description" content="A small photo booth full of goldfish. Pinch your fingers to make one swim round you, then take one photo, two, or a strip of four.">
+    <meta name="theme-color" content="#080808">
 
     <link rel="shortcut icon" href="../images/soot_48.png" type="image/x-icon">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
-    <link rel="stylesheet" href="../css/header.css?v=2">
-    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=13">
+    <link rel="stylesheet" href="../css/header.css?v=3">
+    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=18">
+    <script>document.documentElement.classList.add('is-coming');</script>
 </head>
 
-<body data-state="idle">
+<body data-state="idle" data-booth="tank" class="is-front is-still">
 
     <!-- the same on every inner page: css/header.css -->
     <header class="site-head">
@@ -30,55 +31,82 @@
         </nav>
     </header>
 
-    <div class="grain" aria-hidden="true"></div>
-
     <h1 class="sr-only">photo booth</h1>
 
-    <!-- the booth: a small window of water that shows you, once you step in
-         (static/photobooth/photobooth.js) -->
+    <!-- the booth: a small window that shows you, once you step in
+         (static/photobooth/photobooth.js). The window is the screen of a camera
+         that fills the page, seen from the front; stepping in is going up
+         close to it. -->
     <main class="booth" id="booth">
-        <div class="glass">
-            <canvas id="stage" width="1040" height="780" role="img" aria-label="you, reflected in a koi pond"></canvas>
+        <div class="glass" id="glass">
+            <img class="camera" src="../static/photobooth/camera.webp?v=3" width="2430" height="1620" alt="" draggable="false">
+            <img class="camera is-near" src="../static/photobooth/camera-near.webp" width="2380" height="2125" alt="" draggable="false">
+            <canvas id="stage" width="1040" height="780" role="img" aria-label="you, with goldfish swimming in front of you and behind"></canvas>
             <canvas id="marks" width="1040" height="780" aria-hidden="true"></canvas>
-            <button type="button" class="enter" id="enter">step in</button>
+            <button type="button" class="enter" id="enter"><span>touch<br> to<br> start</span></button>
             <p class="count" id="count" aria-hidden="true"></p>
             <div class="flash" id="flash" aria-hidden="true"></div>
         </div>
 
         <div class="tools">
-            <div class="choices" role="group" aria-label="which booth">
-                <button type="button" data-choose="pond" aria-pressed="true">pond</button>
+            <div class="choices" id="choose" role="group" aria-label="which booth">
+                <button type="button" data-choose="tank" aria-pressed="true">tank</button>
                 <button type="button" data-choose="smiski" aria-pressed="false">smiski</button>
             </div>
             <button type="button" class="shutter" id="shutter" aria-label="take four photos"></button>
-            <button type="button" id="clear">clear</button>
+            <div class="right">
+                <div class="shots" role="group" aria-label="how many photos">
+                    <button type="button" data-shots-of="1" aria-pressed="false" aria-label="one photo">1</button>
+                    <button type="button" data-shots-of="2" aria-pressed="false" aria-label="two photos">2</button>
+                    <button type="button" data-shots-of="4" aria-pressed="true" aria-label="four photos">4</button>
+                    <span aria-hidden="true">photos</span>
+                </div>
+                <button type="button" id="clear">clear</button>
+            </div>
         </div>
 
-        <p class="hint" id="hint" role="status">pick a room and step in. your camera stays on this page.</p>
+        <p class="hint" id="hint" role="status">touch the screen. your camera stays on this page.</p>
     </main>
 
-    <!-- the strip, once four photos are taken -->
+    <!-- the strip, or the card, once the photos are taken -->
     <section class="result" id="result" aria-label="your photos" tabindex="-1" hidden>
-        <div class="slot"><img id="strip" alt="a strip of your four photos"></div>
+        <div class="desk">
+            <div class="slot">
+                <div class="strip" id="strip"><canvas id="paper" width="600" height="1800" role="img" aria-label="a strip of your four photos"></canvas></div>
+            </div>
+            <!-- colours of paper, and stickers (static/photobooth/decorate.js) -->
+            <div class="trim">
+                <div class="papers" id="papers" role="group" aria-label="paper colour"></div>
+                <div class="tray" id="tray" role="group" aria-label="stickers"></div>
+                <p>tap or drag a sticker on. pull it off to remove it.</p>
+            </div>
+        </div>
         <div class="result-links">
-            <button type="button" id="save">save</button>
-            <button type="button" id="print">print</button>
+            <!-- the strip is pulled down to keep it, and then there is what to do with it -->
+            <button type="button" id="keep">pull it down to keep it &darr;</button>
+            <button type="button" id="more" hidden>stickers</button>
+            <button type="button" id="save" hidden>save</button>
+            <button type="button" id="share" hidden>share</button>
+            <button type="button" id="print" hidden>print</button>
             <button type="button" id="again">again</button>
         </div>
     </section>
 
-    <!-- only on paper: two strips side by side on a 4 x 6 inch sheet -->
+    <!-- only on paper: two strips, two small cards or one large one on a 4 x 6 inch sheet -->
     <div class="sheet" id="sheet" aria-hidden="true"></div>
 
     <noscript>
         <p class="hint">the booth needs javascript.</p>
     </noscript>
 
-    <script src="../js/header.js?v=1"></script>
+    <script src="../js/header.js?v=2"></script>
     <script src="../static/photobooth/paint.js?v=6"></script>
-    <script src="../static/photobooth/water.js?v=10"></script>
-    <script src="../static/photobooth/smiski.js?v=12"></script>
-    <script src="../static/photobooth/photobooth.js?v=25"></script>
+    <script src="../static/photobooth/light.js?v=1"></script>
+    <script src="../static/photobooth/figure.js?v=1"></script>
+    <script src="../static/photobooth/goldfish.js?v=1"></script>
+    <script src="../static/photobooth/smiski.js?v=13"></script>
+    <script src="../static/photobooth/decorate.js?v=3"></script>
+    <script src="../static/photobooth/photobooth.js?v=31"></script>
 </body>
 
 </html>

@@ -53,6 +53,7 @@
     charcoal:  '#262524'
   };
   var VEIL = [238, 244, 240];          // the colour the pond washes out to
+  var NIGHT = [8, 8, 8];               // and for the photo booth, whose page is black
 
   var W = 0, H = 0, DPR = 1;
 
@@ -1961,7 +1962,7 @@
   // the way out: a ripple that widens until the pond is only pale water
   function drawVeil() {
     var p = clamp((clock - leaving.t) / 0.95, 0, 1), e = p * p * (3 - 2 * p);
-    var rad = leaving.r * e, col = 'rgba(' + VEIL.join(',') + ',';
+    var rad = leaving.r * e, col = 'rgba(' + (/photobooth\.html/.test(leaving.href) ? NIGHT : VEIL).join(',') + ',';
     var g = ctx.createRadialGradient(leaving.x, leaving.y, Math.max(0, rad - 170), leaving.x, leaving.y, Math.max(1, rad));
     g.addColorStop(0, col + '1)');
     g.addColorStop(1, col + '0)');

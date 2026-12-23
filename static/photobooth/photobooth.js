@@ -3,23 +3,28 @@
 /*
  * The photo booth (pages/photobooth.html).
  *
- * You and your room are shown as a reflection in the pond, softly lit, on slow
- * water that your hands ripple (water.js), with koi swimming under the surface
- * and seen through it. Touch thumb and finger together, then open them, and a
- * koi grows between them; hold still and it is let go into the water. Koi swim
- * round the picture and come to a pointing finger. One can be picked up and
- * moved, pulled out of the picture, or clicked away. A peace sign, the red mark
- * or the space bar takes four photos, which come out as a strip to save or
- * print.
+ * You and your room are shown as they are, in a slightly kinder light (light.js),
+ * with goldfish swimming in front of you and behind (goldfish.js). Touch thumb
+ * and finger together, then open them, and a goldfish grows between them; hold
+ * still and it is let go. They come to a pointing finger. One can be picked up
+ * and moved, pulled out of the picture, or clicked away. Cross thumb and finger
+ * into a small heart, and hearts come out of it. A peace sign, the red mark or
+ * the space bar takes the photos: four on a strip, or two or one on a card, to
+ * save or print.
+ *
+ * Before all that the page is the front of an old twin-lens camera, seen
+ * straight on (camera.webp). The window is its screen, with the fish already
+ * moving there, and touching it is stepping in: the screen grows into the
+ * window.
  *
  * There are two booths, and two words under the window to choose between them.
  * In the other the lights are off and smiskis come out (smiski.js).
  *
  * Hands are found by MediaPipe's hand landmarker, you by its selfie segmenter
- * (so that smiskis can sit on you) and your face by its face detector (so that
- * koi steer round it). They are fetched only once
+ * (so that fish can pass behind you, and smiskis sit on you) and your face by
+ * its face detector (so that fish steer round it). They are fetched only once
  * someone steps in, and run in the page: no picture is sent anywhere. Without
- * them a mouse or a finger on the window makes koi (press and drag).
+ * them a mouse or a finger on the window makes them (press and drag).
  */
 (function () {
   var doc = document, win = window, body = doc.body, Paint = win.Paint;
@@ -31,8 +36,8 @@
   var hint = el('hint'), count = el('count'), flash = el('flash');
   var W = stage.width, H = stage.height;            // a photo, 4 x 3
   function sheet() { var c = doc.createElement('canvas'); c.width = W; c.height = H; return c; }
-  /* `photo` is the whole picture, square to its edges; the stage shows it with
-     a painted edge. `under` is what the camera sees, `shoal` the koi in the water. */
+  /* `photo` is the whole picture, square to its edges, as the screen shows it; on
+     the strip it has a painted one. `under` is what the camera sees, `shoal` whatever is behind you. */
   var photo = sheet(), under = sheet(), shoal = sheet(), ctx = photo.getContext('2d'), low = under.getContext('2d'), deep = shoal.getContext('2d');
   var TAU = Math.PI * 2;
   var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -46,169 +51,88 @@
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
-  function between(from, to) { return Math.atan2(Math.sin(to - from), Math.cos(to - from)); }   // the short way round
   function wait(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   function clock() { return performance.now() / 1000; }
 
   /* ─── where the visit has got to ───────────────────────────────── */
 
   var state = 'idle';
-  function setState(s) { state = s; body.setAttribute('data-state', s); }
+  function setState(s, inside) {                     // `inside`: idle, but only until the camera is back
+    state = s;
+    body.setAttribute('data-state', s);
+    front(s === 'idle' && !inside);
+  }
   function tell(text) { if (hint.textContent !== text) hint.textContent = text; }
 
-  var HANDS = 'pinch and open your fingers to make a koi. pinch one to move it, or pull it off the edge to remove it. a peace sign takes the photos.';
+  /* ─── the camera it all begins at ──────────────────────────────── */
+
+  var glass = el('glass'), tools = doc.querySelector('.tools'), words = doc.querySelector('.choices');
+  var out = true, going = 0, still = 0;
+
+  /* The page is the front of the camera, seen straight on, and the window is
+     drawn small enough to be its screen. camera.webp is measured in units, 27
+     across and 18 down: the screen is 4.8 wide, and 3 below the middle of what
+     must be in view, which is 10 high and has some room round it. The rest is
+     leather, there to reach the edges of any page. */
+  function stand() {
+    if (!out) return;
+    var vw = doc.documentElement.clientWidth, vh = win.innerHeight;
+    var over = vw > 640 ? 24 : 62, under = hint.offsetHeight + 72;        // the names of the pages; the rooms and the help
+    var unit = Math.min((vh - over - under) / 11.8, vw / 7.4, 140), middle = over + (vh - over - under) / 2;
+    var pages = doc.querySelector('.site-nav');
+    if (pages && vw > 1200) unit = Math.min(unit, (vw / 2 - pages.offsetWidth - 46) / 4.5);     // the seam beside the front stays clear of them
+    function left(e) { var x = e.offsetWidth / 2; for (; e; e = e.offsetParent) x += e.offsetLeft; return x; }   // the middle of it, on the page
+    var base = tools.offsetTop + tools.offsetHeight + hint.offsetHeight + 14;
+    function set(name, v) { body.style.setProperty(name, v); }
+    set('--s', (unit * 4.8 / glass.offsetWidth).toFixed(4));
+    set('--x', (vw / 2 - left(glass)).toFixed(1) + 'px');
+    set('--y', (middle + unit * 3.04 - glass.offsetTop - glass.offsetHeight / 2).toFixed(1) + 'px');
+    set('--low', (vh - 22 - base).toFixed(1) + 'px');
+    set('--mid', (vw / 2 - left(words)).toFixed(1) + 'px');
+    body.classList.add('is-still');                  // it is simply there: only stepping in is a movement
+    clearTimeout(still);
+    still = setTimeout(function () { body.classList.remove('is-still'); }, 120);
+  }
+
+  function arrive() {                                // through the screen
+    if (out) return;
+    clearTimeout(going);
+    body.classList.remove('is-going');
+    inside.splice(0).forEach(function (go) { go(); });
+  }
+  var inside = [];
+  function onceInside(go) { if (body.classList.contains('is-going')) inside.push(go); else go(); }
+  glass.addEventListener('transitionend', function (e) { if (e.target === glass && e.propertyName === 'transform') arrive(); });
+
+  function front(on) {
+    if (on === out) return;
+    out = on;
+    clearTimeout(going);
+    body.classList.toggle('is-going', !on);
+    if (on) stand(); else going = setTimeout(arrive, calm ? 0 : 3000);     // in case the end of it is never told
+    body.classList.toggle('is-front', on);
+  }
+
+  var HANDS = 'pinch and open your fingers to make a goldfish. pinch one to move it, or pull it off the edge to remove it. a finger heart sends hearts, a peace sign takes the photos.';
   var MOUSE = 'press and drag to make one. drag one to move it, click it to remove it. the red button takes the photos.';
-  var SHY = 'pinch, open your fingers, drop one on your shoulder. pinch one to move it, or pull it off the edge to remove it. a peace sign takes the photos.';
+  var SHY = 'pinch, open your fingers, drop one on your shoulder. pinch one to move it, or pull it off the edge to remove it. a finger heart sends hearts, a peace sign takes the photos.';
   function help() { return !finder ? MOUSE : booth === 'smiski' ? SHY : HANDS; }
 
-  /* ─── the koi ──────────────────────────────────────────────────── */
+  /* ─── what swims, and what glows ───────────────────────────────── */
 
+  function make(x, y) { return booth === 'smiski' ? crew.make(x, y) : gold.make(x, y); }
+  function letGo(t) { if (t.smiski) crew.letGo(t); else gold.letGo(t); }
+
+  /* The one painting of a koi, for a sticker, laid in thin slices along a bent
+     back. It is put together on a sheet of its own, so its shadow has the same
+     shape. */
   var KOI_PAINT = [[213, 88, 58], [227, 142, 84], [68, 66, 66], [222, 128, 138]];
-  var MOST = 6;
-  var fish = [], art = [], turns = 0, way = 1, room = 1;   // which way round they all swim; smaller when it is crowded
-
-  /* one painting in each colour, used in turn */
-  function painting() {
-    var i = turns++ % KOI_PAINT.length;
-    if (!art[i]) art[i] = Paint.koi(KOI_PAINT[i]);
-    return art[i];
-  }
-
-  function make(x, y) {
-    if (booth === 'smiski') return crew.make(x, y);
-    var t = { art: painting(), x: x, y: y, size: 0, th: 0, phase: rnd(0, TAU), turn: 0, bend: 0,
-              held: true, sunk: 0, age: 0, going: 0, gone: false };
-    fish.push(t);
-    return t;
-  }
-
-  function letGo(t) {
-    if (t.smiski) { crew.letGo(t); return; }
-    t.held = false; t.age = 0;
-    var loose = swimming();
-    if (loose.length === 1) way = Math.random() < 0.5 ? -1 : 1;
-    if (loose.length > MOST) loose[0].going = 0.001;   // the oldest makes room
-    splashes.push({ x: t.x, y: t.y, r: 16, w: 0.22 });
-  }
-
-  function swimming() { return fish.filter(function (t) { return !t.held && !t.going; }); }
-  function koiLen(t) { return (90 + 230 * t.size) * (1 - (1 - 0.86 * room) * (t.sunk || 0)); }   // smaller under the water, and when there are many
-
-  /* The koi go round the picture, over your shoulders and across your chest,
-     and leave that for a finger that is pointing. They all go the same way,
-     each minding the one ahead. */
-  function swimOn(t, dt, i) {
-    var L = koiLen(t), lure = lureFor(t), a, tx, ty, d, gap, away, want, pace, cx = W / 2, cy = H * 0.51, wide = 385, tall = 0.67;
-    if (lure) {                                      // a ring round the finger, long enough to hold them all
-      d = 0;
-      swimming().forEach(function (o) { d += koiLen(o); });
-      wide = Math.min(Math.max(60 + L * 0.4, d * 1.55 / TAU), 270); tall = 1;
-      cx = clamp(lure.x, wide + 80, W - wide - 80); cy = clamp(lure.y, wide + 80, H - wide - 80);
-    }
-    a = Math.atan2((t.y - cy) / tall, t.x - cx);
-    gap = ahead(t, a, cx, cy, wide, tall);
-    a += way * (lure ? 0.75 : 0.5);
-    tx = cx + Math.cos(a) * wide; ty = cy + Math.sin(a) * wide * tall;
-    d = Math.hypot(tx - t.x, ty - t.y) || 1;
-    pace = L * 0.42 + clamp(d - 150, 0, 300) * 0.5 + 190 * Math.exp(-t.age * 1.6);
-    pace *= 0.35 + 0.85 * smooth((gap - 0.75) / 0.8);          // it hangs back from the one ahead
-    if (calm) pace *= 0.5;
-    away = apart(t, L);
-    want = Math.atan2((ty - t.y) / d + away.y * 1.5, (tx - t.x) / d + away.x * 1.5);
-    want += 0.4 * Math.sin(t.age * 1.25 + i * 2.4);            // and winds a little as it goes
-    /* it leans into a turn and out of it again, and its body takes the curve */
-    a = 1.1 + pace / 130;
-    t.turn += (clamp(between(t.th, want) * 2.6, -a, a) - t.turn) * (1 - Math.exp(-dt / 0.22));
-    t.th += t.turn * dt;
-    t.bend += (clamp(t.turn * L / Math.max(pace, L * 0.4) * 0.85, -1.9, 1.9) - t.bend) * (1 - Math.exp(-dt / 0.18));
-    t.x += (Math.cos(t.th) * pace + away.x * 110) * dt;
-    t.y += (Math.sin(t.th) * pace + away.y * 110) * dt;
-    t.phase += (2.2 + pace / 45) * dt;
-  }
-
-  /* how far it is, along the ring, to the next koi: 1 is nose to tail */
-  function ahead(t, a, cx, cy, wide, tall) {
-    var best = 9, L = koiLen(t);
-    swimming().forEach(function (o) {
-      if (o === t) return;
-      var g = between(a, Math.atan2((o.y - cy) / tall, o.x - cx)) * way;
-      if (g > 0) best = Math.min(best, g * wide * (tall + 1) / 2 / ((L + koiLen(o)) / 2));
-    });
-    return best;
-  }
-
-  /* which way is clear of the others, and how badly it is needed: each koi is
-     taken as three rounds, head, middle and tail */
-  function apart(t, L) {
-    var x = 0, y = 0, k;
-    fish.forEach(function (o) {
-      if (o === t || o.going) return;
-      var M = koiLen(o), reach = (L + M) * 0.24, i, j, dx, dy, d, p;
-      if (Math.hypot(o.x - t.x, o.y - t.y) > (L + M) * 0.62) return;
-      for (i = -1; i < 2; i++) for (j = -1; j < 2; j++) {
-        dx = t.x + Math.cos(t.th) * L * 0.33 * i - o.x - Math.cos(o.th) * M * 0.33 * j;
-        dy = t.y + Math.sin(t.th) * L * 0.33 * i - o.y - Math.sin(o.th) * M * 0.33 * j;
-        d = Math.hypot(dx, dy) || 1;
-        if (d > reach) continue;
-        p = 1 - d / reach;
-        x += dx / d * p; y += dy / d * p;
-      }
-    });
-    faces.forEach(function (f) {                     // and a face is left clear for the photo
-      var reach = Math.min(f.r, 150) * 0.9 + L * 0.2, i, dx, dy, d, p;
-      for (i = -1; i < 2; i++) {
-        dx = t.x + Math.cos(t.th) * L * 0.33 * i - f.x; dy = t.y + Math.sin(t.th) * L * 0.33 * i - f.y;
-        d = Math.hypot(dx, dy) || 1;
-        p = Math.max(0, 1 - d / reach) * 1.4;
-        x += dx / d * p; y += dy / d * p;
-      }
-    });
-    /* all of it stays in the picture, nose to tail: this comes before the rest */
-    k = Math.hypot(x, y);
-    if (k > 1) { x /= k; y /= k; }
-    [-0.52, 0, 0.48].forEach(function (u) {
-      var px = t.x + Math.cos(t.th) * L * u, py = t.y + Math.sin(t.th) * L * u, m = 42 + (u ? 0.1 : 0.2) * L, soft = 60;
-      x += 1.5 * (Math.max(0, m - px) - Math.max(0, px - W + m)) / soft;
-      y += 1.5 * (Math.max(0, m - py) - Math.max(0, py - H + m)) / soft;
-    });
-    k = Math.hypot(x, y);
-    return k > 1.8 ? { x: x / k * 1.8, y: y / k * 1.8 } : { x: x, y: y };
-  }
-
-  function lureFor(t) {
-    var best = null, near = 1e9, i, h, d;
-    for (i = 0; i < hands.length; i++) {
-      h = hands[i];
-      if (h.toy || h.missing || !h.pointing) continue;
-      d = Math.hypot(h.tip.x - t.x, h.tip.y - t.y);
-      if (d < near) { near = d; best = h.tip; }
-    }
-    return best || hover;
-  }
-
-  function step(dt) {
-    var all = 0;
-    swimming().forEach(function (t) { all += (90 + 230 * t.size) * 0.86; });
-    room += (Math.min(1, 1250 / (all || 1)) - room) * (1 - Math.exp(-dt / 0.6));
-    fish.forEach(function (t, i) {
-      t.age += dt;
-      if (t.going) { t.going += dt / 0.9; if (t.going >= 1) t.gone = true; }
-      if (t.held) { t.sunk = Math.max(0, t.sunk - dt / 0.25); t.phase += 6 * dt; t.bend = 0.6 * Math.sin(t.age * 2.6); return; }   // it wriggles
-      t.sunk = Math.min(1, t.sunk + dt / 0.9);       // let go, it goes down under the surface
-      swimOn(t, dt, i);
-    });
-    fish = fish.filter(function (t) { return !t.gone; });
-  }
-
-  /* The one painting of a koi, laid in thin slices along a bent back: the
-     curve of its turn, and a wave that grows towards the tail. It is put
-     together on a sheet of its own, so its shadow has the same shape. */
-  var SLICES = 64, tank = doc.createElement('canvas'), tub = tank.getContext('2d');
+  var SLICES = 64, roll = doc.createElement('canvas'), tub = roll.getContext('2d');
   function drawKoi(t, alpha) {
-    var b = t.art, L = koiLen(t) * (t.held ? smooth(t.size * 5) : 1), D = Paint.DPR, n = SLICES, m = ctx.getTransform().a || 1;
+    var b = t.art, L = 90 + 230 * t.size, D = Paint.DPR, n = SLICES, m = ctx.getTransform().a || 1;
     var half = Math.ceil(L * 0.82 * m), size = half * 2, k = L * m / b.L, wide = b.c.width / n, i, u, x = 0, y = 0, a, back = [], mid;
     if (alpha < 0.01 || L < 3) return;
-    if (tank.width < size) tank.width = tank.height = size;
+    if (roll.width < size) roll.width = roll.height = size;
     tub.setTransform(1, 0, 0, 1, 0, 0);
     tub.clearRect(0, 0, size + 2, size + 2);
 
@@ -236,29 +160,28 @@
     ctx.shadowColor = 'rgba(52, 84, 92, 0.34)';      // on whatever is below
     ctx.shadowBlur = 0.05 * L * m;
     ctx.shadowOffsetX = -0.035 * L * m; ctx.shadowOffsetY = 0.07 * L * m;
-    ctx.drawImage(tank, 0, 0, size, size, t.x - half / m, t.y - half / m, size / m, size / m);
+    ctx.drawImage(roll, 0, 0, size, size, t.x - half / m, t.y - half / m, size / m, size / m);
     ctx.restore();
   }
 
-  /* The koi in the water go to water.js, which lays your reflection over them.
-     One still between your fingers is above the surface, and sinks as it is
-     let go. */
-  function drawShoal() {
-    var keep = ctx;
+  /* those behind you go to light.js, which lays you over them */
+  function drawBehind() {
     deep.clearRect(0, 0, W, H);
-    ctx = deep;
-    if (night < 1) fish.forEach(function (t) { drawKoi(t, smooth(t.sunk) * (1 - smooth(t.going)) * (1 - smooth(night))); });
-    ctx = keep;
     if (night) crew.behind(deep, smooth(night));
+    if (gold && night < 1) gold.behind(deep, smooth(1 - night));
   }
-  function drawHeld() {
-    if (night < 1) fish.forEach(function (t) { drawKoi(t, (1 - smooth(t.sunk)) * (1 - smooth(t.going)) * (1 - smooth(night))); });
+  function drawFront() {
     if (night) crew.front(ctx, smooth(night));
+    if (gold && night < 1) gold.front(ctx, smooth(1 - night));
   }
 
   /* ─── which booth ──────────────────────────────────────────────── */
 
-  var booth = 'pond', night = 0, crew = win.Smiski.open(W, H, topOfYou);   // `night` follows the choice
+  /* `night` follows the choice. The crew are the smiskis; `gold` is the tankful
+     of goldfish, or null if this browser cannot draw them: then there are only
+     smiskis */
+  var booth = 'tank', night = 0, crew = win.Smiski.open(W, H, topOfYou), gold = win.Goldfish ? win.Goldfish.open(W, H) : null;
+  var SEEN = { smiski: 'you in a dim room, with small glowing figures about you', tank: 'you, with goldfish swimming in front of you and behind' };
 
   /* how far down the picture you begin, in one column of it */
   function topOfYou(x) {
@@ -282,18 +205,18 @@
         t.size = p[1]; crew.letGo(t);
       });
       met = true;
-    }
+    } else gold.home();
+    stage.setAttribute('aria-label', SEEN[to]);
     body.setAttribute('data-booth', to);
     choices.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-choose') === to ? 'true' : 'false'); });
     if (state === 'live') tell(help());
   }
 
-  /* ─── you, on the water ────────────────────────────────────────── */
+  /* ─── you ────────────────────────────────────────── */
 
   var video = doc.createElement('video'), stream = null, shown = 0;
   video.muted = true; video.playsInline = true;
   video.setAttribute('playsinline', '');
-  var wash = null;
 
   /* your outline: a small mask from the segmenter, steadied from one look to
      the next */
@@ -330,7 +253,7 @@
         g.putImageData(you.img, 0, 0);
         addHands(g, w, h);
         you.on = true;
-        if (water) water.outline(you.mask);
+        if (light) light.outline(you.mask);
       });
     } catch (e) { self = null; you.on = false; }
   }
@@ -358,8 +281,8 @@
     return { w: vw * k, h: vh * k, x: (W - vw * k) / 2, y: (H - vh * k) / 2 };
   }
 
-  /* water.js puts the reflection together; where there is no WebGL, `plain` makes do */
-  var water = null, known = 0;
+  /* light.js puts the picture together; where there is no WebGL, `plain` makes do */
+  var light = null, known = 0;
 
   /* Webcams see a room as darker than it feels, so the light is evened out: the
      face, or failing that the middle of the picture, is brought to one level. */
@@ -394,63 +317,26 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    if (water && water.ready()) {
-      known += clamp((you.on ? 1 : 0) - known, -dt * 1.2, dt * 1.2);   // the room fades once it knows which part is you
-      stir(dt);
-      water.draw(under, shoal, crop(), calm ? 40 : now, smooth(shown), smooth(known), smooth(night), meter(now));
-      ctx.drawImage(water.canvas, 0, 0);
+    if (light && light.ready()) {
+      known += clamp((you.on ? 1 : 0) - known, -dt * 1.2, dt * 1.2);   // they pass behind once it knows which part is you
+      light.draw(under, shoal, crop(), smooth(shown), smooth(known), smooth(night), meter(now));
+      ctx.drawImage(light.canvas, 0, 0);
     } else plain();
   }
 
   function plain() {
-    ctx.drawImage(wash, 0, 0, W, H);
-    ctx.globalAlpha = (0.88 + 0.12 * night) * smooth(shown);
+    ctx.fillStyle = night > 0.5 ? '#3d4f54' : '#0a0c22';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = smooth(shown);
     if (shown) ctx.drawImage(under, 0, 0);
-    ctx.globalAlpha = 0.4 * night;
+    ctx.globalAlpha = 0.18 + 0.22 * night;
     ctx.fillStyle = '#0c1a1b';
     ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = shown ? 0.75 + 0.25 * night : 1;
-    ctx.drawImage(shoal, 0, 0);
     ctx.globalAlpha = 1;
+    ctx.drawImage(shoal, 0, 0);
   }
 
-  /* what is moving the water: fingertips, the mouse, the koi's tails, and
-     a koi that has just been let go */
-  var DROPS = 16, wet = new Float32Array(DROPS * 4), splashes = [], owed = 0, wake = null;
-  function stir(dt) {
-    var n = 0, i;
-    function drop(x, y, r, w) {
-      if (n >= DROPS) return;
-      wet[n * 4] = x; wet[n * 4 + 1] = y; wet[n * 4 + 2] = r; wet[n * 4 + 3] = w; n++;
-    }
-    function trail(a, b) {                           // a thin line cut along the way it went
-      var d = Math.hypot(b.x - a.x, b.y - a.y), k;
-      if (d < 3 || d > 420) return;
-      for (k = 1; k <= 4; k++) drop(a.x + (b.x - a.x) * k / 4, a.y + (b.y - a.y) * k / 4, 6, clamp(d * 0.3, 4, 14) / 130);
-    }
-    if (calm) return;
-    while (splashes.length) { i = splashes.shift(); drop(i.x, i.y, i.r, i.w); }
-    hands.forEach(function (h) {
-      if (h.missing > 0.1) { h.was = null; return; }
-      if (h.was) trail(h.was, h.tip);
-      h.was = { x: h.tip.x, y: h.tip.y };
-    });
-    if (hover && wake) trail(wake, hover);
-    wake = hover;
-    if (booth === 'pond') fish.forEach(function (t) {
-      if (t.held) return;
-      var L = koiLen(t);
-      drop(t.x - Math.cos(t.th) * L * 0.42, t.y - Math.sin(t.th) * L * 0.42, 6, 0.016 * (0.5 + 0.5 * Math.sin(t.phase * 2)));
-    });
-    owed = Math.min(owed + dt * 60, 3);              // sixty steps a second, whatever the screen does
-    for (i = 0; owed >= 1; owed--, i++) {
-      if (i === 1) wet.fill(0);
-      if (!i) for (; n < DROPS; n++) wet[n * 4 + 3] = 0;
-      water.step(wet);
-    }
-  }
-
-  /* the picture as it is shown: water that ran out over the page, the picture
+  /* the picture as it is on the strip: water that ran out over the page, the picture
      inside its ragged edge, and the pigment that settled there */
   var edges = [], framed = sheet(), inFrame = framed.getContext('2d');
   function frameUp(g, pic, edge, x, y, fx, fy) {
@@ -482,7 +368,18 @@
     function far(a, b) { return Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y); }
     function up(tip, knuckle) { return far(tip, 0) > far(knuckle, 0) * 1.12; }
     var palm = far(0, 9) || 1, folded = !up(16, 14) && !up(20, 18);
+    /* A finger heart: thumb and first finger laid across each other near their
+       ends, the rest folded. In a pinch they meet at the very tips instead, and
+       in a fist the finger points back at the wrist. Seen from the back of the
+       hand the two are read as lying side by side, so that will do as well. */
+    function crossed(a, b, c, d) {
+      var x = p[b].x - p[a].x, y = p[b].y - p[a].y, X = p[d].x - p[c].x, Y = p[d].y - p[c].y, k = x * Y - y * X, t, u;
+      if (Math.abs(k) < 0.3 * Math.hypot(x, y) * Math.hypot(X, Y)) return x * X + y * Y > 0 && far(b, d) < palm * 0.3;
+      t = ((p[c].x - p[a].x) * Y - (p[c].y - p[a].y) * X) / k; u = ((p[c].x - p[a].x) * y - (p[c].y - p[a].y) * x) / k;
+      return t > -0.4 && t < 0.88 && u > -0.25 && u < 0.88;
+    }
     return {
+      heart: folded && !up(12, 10) && far(4, 8) < palm * 0.62 && far(8, 0) > far(6, 0) * 1.04 && far(4, 0) > far(3, 0) && crossed(3, 4, 6, 8),
       raw: lm, wrist: p[0], thumb: p[4], tip: p[8], other: p[12], gap: far(4, 8) / palm,
       pointing: up(8, 6),
       peace: folded && up(8, 6) && up(12, 10) && far(8, 12) > palm * 0.3
@@ -506,7 +403,7 @@
           best[k].x += (f[k].x - best[k].x) * ease; best[k].y += (f[k].y - best[k].y) * ease;
         });
         best.gap += (f.gap - best.gap) * ease;
-        best.raw = f.raw; best.pointing = f.pointing; best.peace = f.peace;
+        best.raw = f.raw; best.pointing = f.pointing; best.peace = f.peace; best.heart = f.heart;
       }
       best.fresh = true; best.missing = 0;
     });
@@ -528,24 +425,15 @@
     nextLook = now + (clock() - began);              // a slow computer spends half its time looking, not all of it
   }
 
-  /* the koi or the smiski at a point, if there is one */
-  function find(p, look) {
-    if (booth === 'smiski') return crew.find(p.x, p.y, look);
-    return swimming().filter(function (t) {
-      var L = koiLen(t), dx = p.x - t.x, dy = p.y - t.y, u = clamp(dx * Math.cos(t.th) + dy * Math.sin(t.th), -L * 0.42, L * 0.42);
-      return Math.hypot(dx - Math.cos(t.th) * u, dy - Math.sin(t.th) * u) < L * 0.13 + 12;
-    }).pop() || null;
-  }
-  function remove(t) {
-    t.held = false; t.going = 0.001;
-    if (!t.smiski) splashes.push({ x: t.x, y: t.y, r: 16, w: 0.2 });
-  }
+  /* the goldfish or the smiski at a point, if there is one */
+  function find(p, look) { return booth === 'smiski' ? crew.find(p.x, p.y, look) : gold.find(p.x, p.y); }
+  function remove(t) { t.held = false; t.going = 0.001; }
 
   /* One that is already there can be picked up, by a pinch or by pressing on
      it, and moved; pulled out of the picture, it is gone. */
   function carry(h, p) {
     var t = h.grab;
-    if (!t.held) { t.held = true; if (t.smiski) crew.lift(t); }
+    if (!t.held) { t.held = true; if (t.smiski) crew.lift(t); else gold.lift(t); }
     t.x += (p.x - t.x) * 0.45; t.y += (p.y - t.y) * 0.45;
   }
   function putDown(h, p, lost) {                     // `lost`: the hand went out of sight, most likely over the edge
@@ -560,6 +448,9 @@
     var v = clamp((h.gap - SHUT) / (OPEN - SHUT), 0, 1), t = h.toy, shut = h.gap < SHUT, mid;
     if (!h.mouse) {
       mid = { x: (h.thumb.x + h.tip.x) / 2, y: (h.thumb.y + h.tip.y) / 2 };
+      /* fingers that turn out to be a heart let go of what they had hold of */
+      h.meant = h.grab && h.heart && !h.missing ? (h.meant || 0) + dt : 0;
+      if (h.meant > 0.15) { t = h.grab; h.grab = null; h.ready = false; if (t.held) letGo(t); h.shut = true; return; }
       if (h.grab) {
         if (h.missing > 0.35) putDown(h, mid, true);
         else if (h.gap > SHUT + 0.12) putDown(h, mid);
@@ -567,7 +458,7 @@
         h.shut = true;
         return;
       }
-      if (shut && !h.shut && !t && !h.missing) h.grab = find(mid);
+      if (shut && !h.shut && !t && !h.missing && !h.love && !h.heart) h.grab = find(mid);
       h.shut = shut;
       if (h.grab) return;
     } else if (h.grab) {
@@ -576,6 +467,7 @@
       return;
     }
     if (h.missing > 0.35) { if (t) drop(h); return; }
+    if (!t && h.love) { h.ready = false; return; }   // that is a heart, not a pinch
     if (h.gap < SHUT) {
       if (t && t.size < 0.12) { t.gone = true; h.toy = null; }
       else if (t) drop(h);
@@ -602,9 +494,63 @@
     h.toy = null; h.still = 0;
   }
 
+  /* ─── hearts ───────────────────────────────────────────────────── */
+
+  /* Out of a finger heart come pixel hearts, one after another for as long as
+     the fingers are held, and they climb. They grow and shrink a whole pixel
+     at a time, as such hearts do. They are in the picture, so in the photos too. */
+  var PIXELS = ['.oo.oo.', 'owooooo', 'oooooox', '.oooox.', '..oox..', '...x...'];
+  var HEARTS = [{ o: '#f2415a', x: '#c42748' }, { o: '#ff7f9f', x: '#e0567f' }, { o: '#ffb3c6', x: '#f28aa8' }];
+  var hearts = [], cast = [];
+  function heartOf(i) {                              // a dot for every pixel
+    if (cast[i]) return cast[i];
+    var c = cast[i] = doc.createElement('canvas'), g = c.getContext('2d');
+    c.width = 7; c.height = PIXELS.length;
+    PIXELS.forEach(function (row, y) {
+      row.split('').forEach(function (p, x) { if (p !== '.') { g.fillStyle = p === 'w' ? '#fff' : HEARTS[i][p]; g.fillRect(x, y, 1, 1); } });
+    });
+    return c;
+  }
+  function adore(h, dt) {
+    var on, x, y, big, side;
+    h.love = clamp((h.love || 0) + (h.heart && !h.missing && !h.toy && !h.grab ? dt : -dt), 0, 0.4);
+    on = h.love > (h.loving ? 0.1 : 0.2);
+    if (!on) { h.loving = null; return; }
+    x = (h.thumb.x + h.tip.x) / 2; y = Math.min(h.thumb.y, h.tip.y);
+    big = clamp(Math.hypot(h.wrist.x - x, h.wrist.y - y) / 14, 6, 14);       // how large a pixel is, for a hand of this size
+    if (!h.loving) { h.loving = { n: 0 }; h.next = 0; }
+    h.loving.x = x; h.loving.y = y - big * 6;
+    h.next -= dt;
+    if (h.next > 0) return;
+    h.next = calm ? 0.6 : h.loving.n < 3 ? 0.09 : 0.2;                        // a few at once, and then a steady stream
+    side = h.loving.n % 2 ? 1 : -1;
+    hearts.push({ i: h.loving.n % 3, x: x + side * rnd(0, 3) * big, y: y - big * 3, cell: h.loving.n % 3 ? big * rnd(0.45, 0.75) : big * rnd(0.85, 1.05),
+                  age: 0, life: rnd(1.9, 2.9), way: side * rnd(10, 85), up: rnd(150, 250), sway: rnd(0, TAU) });
+    h.loving.n++;
+  }
+  function drawHearts(dt) {
+    if (!hearts.length) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    hearts.forEach(function (o) {
+      var c = heartOf(o.i), k, x;
+      o.age += dt;
+      o.x += o.way * dt; o.way *= Math.exp(-dt / 0.9);
+      o.y -= o.up * dt; o.up += (95 - o.up) * (1 - Math.exp(-dt / 0.7));
+      k = o.cell * Math.min(1, o.age / 0.16) * (o.age < 0.26 && o.age > 0.12 ? 1.2 : 1) * clamp((o.life - o.age) / 0.35, 0, 1);
+      k = Math.round(k);
+      if (k < 1) return;
+      x = o.x + 14 * Math.sin(o.age * 2.6 + o.sway);
+      ctx.drawImage(c, Math.round((x - k * 3.5) / k) * k, Math.round((o.y - k * 3) / k) * k, c.width * k, c.height * k);
+    });
+    ctx.restore();
+    hearts = hearts.filter(function (o) { return o.age < o.life; });
+  }
+
   var PEACE = 0.8;                                   // seconds a peace sign is held
   function handsAt(dt) {
     hands.forEach(function (h) {
+      if (!h.mouse) adore(h, dt);
       work(h, dt);
       if (h.mouse) return;
       h.held = h.peace && !h.toy && !h.grab && !h.missing && state === 'live' ? (h.held || 0) + dt : 0;
@@ -622,7 +568,7 @@
     pen.shadowColor = 'rgba(52, 80, 78, 0.6)';
     pen.shadowBlur = 8;
     hands.forEach(function (h) {
-      if (h.missing > 0.15 || h.mouse) return;
+      if (h.missing > 0.15 || h.mouse || h.loving) return;
       if (h.held > 0) {                              // a ring that fills while the peace sign is held
         pen.lineWidth = 5;
         pen.beginPath();
@@ -712,6 +658,7 @@
   }
 
   function leaveCamera() {
+    hearts = [];
     hands.forEach(drop);                             // or whatever they hold would hang there
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null; video.srcObject = null; seenAt = -1; hands = []; faces = []; you.on = false;
@@ -732,26 +679,29 @@
       stream = s;
       video.srcObject = s;
       s.getVideoTracks()[0].addEventListener('ended', function () {     // unplugged, or taken back
-        if (stream === s) { cancel(); leaveCamera(); setState('idle'); tell('the camera went away. step in again?'); }
+        if (stream === s) { cancel(); leaveCamera(); setState('idle'); tell('the camera went away. touch the screen to start again.'); }
       });
       return video.play();
     }).then(function () {
       setState('live');
       tell('looking for your hands …');
-      loadFinder().then(function (f) { finder = f; if (state === 'live') tell(help()); },
-                        function () { if (state === 'live') tell(help()); });
+      onceInside(function () {                       // opening it holds everything up for a moment, so not on the way in
+        new Image().src = '../static/photobooth/leather.webp';       // and what the strip will lie on
+        loadFinder().then(function (f) { finder = f; if (state === 'live') tell(help()); },
+                          function () { if (state === 'live') tell(help()); });
+      });
     }).catch(function (e) {
       leaveCamera();
       setState('idle');
       tell(e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'no camera found on this device.' :
            e && e.name === 'NotReadableError' ? 'something else is using the camera.' :
-           'the booth cannot see you. allow the camera, then step in again.');
+           'the booth cannot see you. allow the camera, then touch the screen again.');
     }).then(function () { entering = false; });
   }
 
-  /* ─── four photos ──────────────────────────────────────────────── */
+  /* ─── the photos ──────────────────────────────────────────────── */
 
-  var SHOTS = 4, run = 0, developing = false;
+  var shots = 4, run = 0, developing = false;
   function cancel() { run++; developing = false; count.textContent = ''; }
 
   function snap() {
@@ -765,19 +715,19 @@
 
   function shoot() {
     if (state !== 'live') return;
-    var me = ++run, photos = [];
+    var me = ++run, photos = [], many = shots;
     hands.forEach(function (h) { if (h.mouse) { drop(h); h.done = true; } });
     setState('shooting');
 
     function next() {
       var n = 3;
-      tell((photos.length + 1) + ' of ' + SHOTS);
+      tell(many === 1 ? 'ready …' : (photos.length + 1) + ' of ' + many);
       function tick() {
         if (me !== run) return;
         if (n) { count.textContent = n--; return wait(850).then(tick); }
         count.textContent = '';
         photos.push(snap());
-        return wait(900).then(function () { if (me === run) return photos.length < SHOTS ? next() : develop(photos); });
+        return wait(900).then(function () { if (me === run) return photos.length < many ? next() : develop(photos); });
       }
       return tick();
     }
@@ -786,36 +736,49 @@
 
   /* ─── the strip ────────────────────────────────────────────────── */
 
-  /* 2 x 6 inches, the size of a real one, at 600 dots to the inch */
-  var SW = 1200, SH = 3600, EDGE = 80, TOP = 74, STEP = 794;
-  var strip = null, stripUrl = '';
+  /* Four make a strip of 2 x 6 inches, the size of a real one; two make a card
+     of 4 x 6, and one a card of 4 x 3. All are 1200 across; `size` is how wide
+     a photo is against its own pixels, and `date` how far that is from the
+     foot. Two strips, two small cards or one large one fill a 4 x 6 sheet. */
+  var SW = 1200, STEP = 794, SHAPES = {
+    4: { high: 3600, top: 74, size: 1, date: 118 },
+    2: { high: 1800, top: 74, size: 1, date: 74 },
+    1: { high: 900, top: 60, size: 0.89, date: 72 }
+  }, shape = SHAPES[4];
+  var strip = null, stripUrl = '', taken = [], base = null;
 
-  /* Four paintings down a strip of paper. One koi has got out and is on its
-     way from the second to the third; another rests above the date. */
-  function layStrip(photos) {
-    var c = doc.createElement('canvas'), g = c.getContext('2d'), keep = ctx, date, x, i, wide = 27;
+  /* Paintings down a strip of paper. One fish has got out and is on its way
+     between two of them; another is by the date. */
+  function layStrip(photos, paper) {
+    var c = doc.createElement('canvas'), g = c.getContext('2d'), keep = ctx, date, x, i, wide = 27, n = photos.length, SH = shape.high, TOP = shape.top;
     c.width = SW; c.height = SH;
-    g.fillStyle = '#faf8f1';
+    g.fillStyle = paper.paper;
     g.fillRect(0, 0, SW, SH);
-    photos.forEach(function (p, n) { frameUp(g, p, edges[n % edges.length], EDGE, TOP + n * STEP, n > 1, n % 2 === 1); });
+    photos.forEach(function (p, n) {
+      g.save(); g.translate((SW - W * shape.size) / 2, TOP + n * STEP); g.scale(shape.size, shape.size);
+      frameUp(g, p, edges[n % edges.length], 0, 0, n > 1, n % 2 === 1);
+      g.restore();
+    });
 
     ctx = g;
     if (booth === 'smiski') {                        // these two have got out of theirs
-      win.Smiski.draw(g, { act: 'sit', age: 1, x: 236, y: TOP + 2 * STEP + 30, high: 236, glow: 0 }, 1);
-      win.Smiski.draw(g, { act: 'nap', age: 1.6, shut: true, x: SW / 2 + 12, y: SH - 172, high: 190, glow: 0 }, 1);
+      if (n > 1) win.Smiski.draw(g, { act: 'sit', age: 1, x: 236, y: TOP + n / 2 * STEP + 30, high: 236, glow: 0 }, 1);
+      if (n === 4) win.Smiski.draw(g, { act: 'nap', age: 1.6, shut: true, x: SW / 2 + 12, y: SH - 172, high: 190, glow: 0 }, 1);
+      else win.Smiski.draw(g, { act: 'nap', age: 1.6, shut: true, x: SW - 188, y: SH - shape.date + 8, high: 168, glow: 0 }, 1);
     } else {
-      drawKoi({ art: painting(), x: 168, y: TOP + 2 * STEP - 4, size: 0.86, th: 1.2, phase: 1.2, bend: -0.9 }, 1);
-      drawKoi({ art: painting(), x: SW / 2, y: SH - 238, size: 0.9, th: Math.PI, phase: 1.2, bend: 0.5 }, 1);
+      if (n > 1) win.Goldfish.draw(g, { x: 150, y: TOP + n / 2 * STEP - 6, length: 170, tone: 0, yaw: 0.28, pitch: 0.12, phase: 2.2, seed: 1.3, shadow: 0.4 });
+      if (n === 4) win.Goldfish.draw(g, { x: SW / 2 - 55, y: SH - 236, length: 112, tone: 1, yaw: 0.2, pitch: 0.04, phase: 0.6, seed: 4.1, shadow: 0.4 });
+      else win.Goldfish.draw(g, { x: SW - 104, y: SH - shape.date - 28, length: 104, tone: 1, yaw: Math.PI - 0.24, pitch: 0.12, phase: 0.6, seed: 4.1, shadow: 0.4 });
     }
     ctx = keep;
 
     date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).toLowerCase();
-    g.fillStyle = 'rgb(58, 100, 110)';               // the ink her name is written in on the pond
+    g.fillStyle = paper.ink;
     g.font = '400 34px ' + Paint.FONT;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     x = SW / 2 - (date.length - 1) * wide / 2;
-    for (i = 0; i < date.length; i++) g.fillText(date.charAt(i), x + i * wide, SH - 118);
+    for (i = 0; i < date.length; i++) g.fillText(date.charAt(i), x + i * wide, SH - shape.date);
 
     g.globalAlpha = 0.7;                             // paper, all over
     g.fillStyle = g.createPattern(Paint.grain(256), 'repeat');
@@ -823,54 +786,165 @@
     return c;
   }
 
+  /* The strip on the page is the paper with stickers lying on it. The picture
+     that is saved and printed is made of both, a moment after the last change. */
+  var decor = win.Decorate.open({
+    strip: el('strip'), tray: el('tray'), papers: el('papers'), W: SW, H: shape.high,
+    koi: function (i) {
+      return function (g) {
+        var keep = ctx;
+        ctx = g;
+        drawKoi({ art: Paint.koi(KOI_PAINT[i]), x: 0, y: 0, size: 1.2, th: -2.5, phase: 1.2, bend: 0.7 }, 1);
+        ctx = keep;
+      };
+    },
+    paper: function () { layPaper(); changed(); },
+    changed: changed
+  });
+
+  function layPaper() {
+    var c = el('paper'), g;
+    base = layStrip(taken, decor.paper());
+    c.width = taken.length === 4 ? 600 : 1200; c.height = c.width * shape.high / SW;
+    g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(base, 0, 0, c.width, c.height);
+  }
+
+  var making = 0, made = true, soon = 0, waiting = null;
+  function changed() {
+    made = false; making++;
+    clearTimeout(soon);
+    soon = setTimeout(function () { finish(); }, 350);
+  }
+  function finish(then) {
+    var me = ++making, c = doc.createElement('canvas'), g = c.getContext('2d');
+    clearTimeout(soon);
+    c.width = SW; c.height = shape.high;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(base, 0, 0);
+    decor.draw(g);
+    c.toBlob(function (blob) {
+      if (me !== making) return;
+      if (blob) {
+        strip = blob;
+        if (stripUrl) URL.revokeObjectURL(stripUrl);
+        stripUrl = URL.createObjectURL(blob);
+        el('sheet').innerHTML = '';
+        for (var i = 0; i < (taken.length === 2 ? 1 : 2); i++) {
+          var im = doc.createElement('img');
+          im.src = stripUrl; im.alt = '';
+          el('sheet').appendChild(im);
+        }
+        made = true;
+      }
+      if (then) then(!!blob);
+      if (waiting && blob) Promise.all(Array.prototype.map.call(el('sheet').children, function (im) { return im.decode().catch(function () {}); })).then(function () {
+        var go = waiting; waiting = null;
+        if (go) go();
+      });
+    }, 'image/png');
+  }
+  function whenMade(go) {                            // at once if it can be: a phone shares only straight after a tap
+    if (made) { go(); return; }
+    waiting = go;
+    finish();
+  }
+
   function develop(photos) {
     var me = run;
     /* the browser saves a picture only when it has nothing better to do, so
-       the pond holds still meanwhile */
+       the room holds still meanwhile */
     developing = true;
     tell('developing …');
-    layStrip(photos).toBlob(function (blob) {
+    taken = photos; shape = SHAPES[photos.length];
+    el('result').setAttribute('data-shots', photos.length); el('sheet').setAttribute('data-shots', photos.length);
+    el('paper').setAttribute('aria-label', photos.length === 1 ? 'your photo, on a card' : 'your ' + photos.length + ' photos, on ' + (photos.length === 4 ? 'a strip' : 'a card'));
+    decor.ready(shape.high, photos.length);
+    layPaper();
+    finish(function (ok) {
       if (me !== run) return;
       developing = false;
-      if (!blob) { setState('live'); tell('that strip did not come out. try again?'); return; }
-      strip = blob;
-      if (stripUrl) URL.revokeObjectURL(stripUrl);
-      stripUrl = URL.createObjectURL(blob);
-      el('strip').src = stripUrl;
-      el('sheet').innerHTML = '';
-      for (var i = 0; i < 2; i++) {
-        var im = doc.createElement('img');
-        im.src = stripUrl; im.alt = '';
-        el('sheet').appendChild(im);
-      }
+      if (!ok) { setState('live'); tell('that strip did not come out. try again?'); return; }
       leaveCamera();                                 // the light goes off while you look at it
+      keep(false);
+      el('result').classList.remove('is-touched');
+      hung = performance.now() + 2600;               // when it has slid all the way out
       el('result').hidden = false;
       setState('done');
       el('result').focus({ preventScroll: true });
-    }, 'image/png');
+    });
   }
 
   function save() {
-    var name = 'photo-booth.png', file, a;
     function download() {
-      a = doc.createElement('a');
-      a.href = stripUrl; a.download = name;
+      var a = doc.createElement('a');
+      a.href = stripUrl; a.download = 'photo-booth.png';
       a.click();
     }
     /* on a phone the share sheet is how a picture gets to the photos */
-    if (win.matchMedia && win.matchMedia('(pointer: coarse)').matches && navigator.canShare && win.File) {
-      file = new File([strip], name, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') download(); });
-        return;
-      }
-    }
-    download();
+    if (win.matchMedia && win.matchMedia('(pointer: coarse)').matches) hand(function (ok) { if (!ok) download(); });
+    else download();
   }
 
+  function hand(done) {                              // the picture, handed to whatever can share one
+    var file = win.File && new File([strip], 'photo-booth.png', { type: 'image/png' });
+    if (!file || !navigator.canShare || !navigator.canShare({ files: [file] })) { done(false); return; }
+    navigator.share({ files: [file] }).then(function () { done(true); }, function (e) { done(e.name === 'AbortError'); });
+  }
+  /* where nothing can, it is copied instead, to be pasted into a message */
+  function share() {
+    var b = el('share');
+    function say(text) { b.textContent = text; clearTimeout(share.back); share.back = setTimeout(function () { b.textContent = 'share'; }, 1800); }
+    hand(function (ok) {
+      if (ok) return;
+      if (!win.ClipboardItem || !navigator.clipboard) { save(); return; }
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': strip })]).then(function () { say('copied'); }, save);
+    });
+  }
+
+  /* The strip hangs in the slot while it is decorated. Pulled down by its paper
+     it comes out, stiffly at first, and then it can be saved, shared or printed;
+     pushed up again it is back among the stickers. */
+  var kept = false, pulled = null, hung = 0;
+  function keep(on) {
+    kept = on;
+    el('result').classList.add('is-touched');
+    el('result').classList.toggle('is-kept', on);
+    el('keep').hidden = on;
+    ['more', 'save', 'share', 'print'].forEach(function (id) { el(id).hidden = !on; });
+    doc.querySelector('.trim').inert = doc.querySelector('.stuck').inert = on;
+    if (on && !made) finish();                       // so that it is there by the time it is asked for
+  }
+  function pull(to) { el('strip').style.setProperty('--pull', to.toFixed(1) + 'px'); }
+  el('strip').addEventListener('pointerdown', function (e) {
+    if (pulled || e.button || performance.now() < hung || e.target.closest('.sticker, .ring')) return;
+    e.preventDefault();
+    pulled = { id: e.pointerId, y: e.clientY, by: 0 };
+    el('result').classList.add('is-touched', 'is-pulled');
+  });
+  win.addEventListener('pointermove', function (e) {
+    if (!pulled || e.pointerId !== pulled.id) return;
+    var by = pulled.by = e.clientY - pulled.y;
+    if (kept) pull(by > 0 ? by * 0.3 : Math.max(by, -110));
+    else pull(by < 0 ? 0 : by < 70 ? by * 0.45 : by - 38.5);
+  });
+  function release(e) {
+    if (!pulled || e.pointerId !== pulled.id) return;
+    var by = e.type === 'pointerup' ? pulled.by : 0;
+    pulled = null;
+    el('result').classList.remove('is-pulled');
+    void el('strip').offsetWidth;                    // so that it swings from where it was let go
+    pull(0);
+    if (kept ? by < -45 : by > 80) keep(!kept);
+  }
+  win.addEventListener('pointerup', release);
+  win.addEventListener('pointercancel', release);
+
   function again() {
+    clearTimeout(soon); making++; made = true;
     el('result').hidden = true;
-    setState('idle');
+    setState('idle', true);
     enter();
   }
 
@@ -882,11 +956,27 @@
   }
   el('shutter').addEventListener('click', press);
   el('enter').addEventListener('click', enter);
-  el('clear').addEventListener('click', function () { if (booth === 'smiski') crew.clear(); else swimming().forEach(remove); });
+  Array.prototype.forEach.call(doc.querySelectorAll('.camera'), function (c) {     // or anywhere on the camera
+    c.addEventListener('click', function () { if (state === 'idle') enter(); });
+  });
+  win.addEventListener('resize', stand);
+  el('clear').addEventListener('click', function () { if (booth === 'smiski') crew.clear(); else gold.clear(); });
   var choices = Array.prototype.slice.call(doc.querySelectorAll('[data-choose]'));
   choices.forEach(function (b) { b.addEventListener('click', function () { change(b.getAttribute('data-choose')); }); });
-  el('save').addEventListener('click', save);
-  el('print').addEventListener('click', function () { win.print(); });
+  var counts = Array.prototype.slice.call(doc.querySelectorAll('[data-shots-of]'));
+  counts.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (state !== 'live') return;
+      shots = +b.getAttribute('data-shots-of');
+      counts.forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      el('shutter').setAttribute('aria-label', 'take ' + ['', 'one photo', 'two photos', '', 'four photos'][shots]);
+    });
+  });
+  el('keep').addEventListener('click', function () { keep(true); el('save').focus({ preventScroll: true }); });
+  el('more').addEventListener('click', function () { keep(false); el('keep').focus({ preventScroll: true }); });
+  el('share').addEventListener('click', function () { whenMade(share); });
+  el('save').addEventListener('click', function () { whenMade(save); });
+  el('print').addEventListener('click', function () { whenMade(function () { win.print(); }); });
   el('again').addEventListener('click', again);
 
   doc.addEventListener('keydown', function (e) {
@@ -901,6 +991,7 @@
   var last = 0;
   function tips() {                                  // whatever is pointing; not fingers about to pinch, which would send the shy ones into hiding
     var p = hands.filter(function (h) { return h.pointing && h.gap > 0.85 && !h.toy && !h.grab && !h.missing && !h.mouse; }).map(function (h) { return h.tip; });
+    hands.forEach(function (h) { if (h.loving) p.push({ x: h.loving.x, y: h.loving.y, mouse: true }); });       // everyone looks at a heart
     return hover ? p.concat({ x: hover.x, y: hover.y, mouse: true }) : p;
   }
 
@@ -911,35 +1002,34 @@
       look(now);
       handsAt(dt);
       night = clamp(night + (booth === 'smiski' ? dt : -dt) / 0.9, 0, 1);
-      if (night < 1) step(dt);
       if (night) crew.step(dt, faces[0], tips());
-      drawShoal();
+      if (gold && night < 1) gold.step(dt, faces[0], tips());
+      drawBehind();
       drawYou(dt, now);
-      drawHeld();
-      show.clearRect(0, 0, W, H);
-      frameUp(show, photo, edges[0], 0, 0);
+      drawFront();
+      drawHearts(dt);
+      show.drawImage(photo, 0, 0, W, H);
       drawMarks();
     }
     requestAnimationFrame(frame);
   }
 
   function start() {
-    wash = Paint.wash(416, 312);
-    water = win.Water ? win.Water.open(wash, W, H) : null;
+    light = win.Light ? win.Light.open(W, H) : null;
     edges = [Paint.edge(W, H, 3), Paint.edge(W, H, 21)];
-    flash.style.webkitMaskImage = flash.style.maskImage = 'url(' + edges[0].mask.toDataURL() + ')';
     el('shutter').style.backgroundImage = 'url(' + Paint.mark(17).toDataURL() + ')';
-    var grain = doc.querySelector('.grain');
-    if (grain) grain.style.backgroundImage = 'url(' + Paint.grain(220).toDataURL() + ')';
-    /* two koi are already here */
-    [[0.22, 0.3, 0.42], [0.8, 0.7, 0.55]].forEach(function (p, i) {
-      var t = make(p[0] * W, p[1] * H);
-      t.size = p[2]; t.held = false; t.sunk = 1; t.age = 9; t.th = i ? Math.PI : 0;
-    });
+    if (!gold) { change('smiski'); night = 1; el('choose').hidden = true; }
     last = clock();
     frame();
   }
 
-  /* the koi are drawn in the page's own type, so wait for it (but not long) */
-  Promise.race([doc.fonts ? doc.fonts.load('400 12px "DM Mono"') : 0, wait(2500)]).then(start, start);
+  /* up out of the dark, once there is a camera to see (or soon after, if it is slow) */
+  Promise.race([doc.querySelector('.camera').decode().catch(function () { /* no matter */ }), wait(3000)]).then(function () {
+    requestAnimationFrame(function () { requestAnimationFrame(function () { doc.documentElement.classList.remove('is-coming'); }); });
+  });
+  stand();
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(stand);
+
+  /* the goldfish are drawn in the page's own type, so wait for it (but not long) */
+  Promise.race([doc.fonts ? doc.fonts.load('500 12px "DM Mono"') : 0, wait(2500)]).then(start, start);
 })();

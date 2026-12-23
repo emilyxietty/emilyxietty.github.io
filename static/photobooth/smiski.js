@@ -5,9 +5,11 @@
  * small glowing figures with round heads and blank faces, each busy with
  * something of its own.
  *
- * They are drawn here from scratch, every frame, on a few joints: hips, a head,
+ * They are made here from scratch, every frame, on a few joints: hips, a head,
  * two hands and two feet. An activity (ACTS) only says where those are at a
- * given moment and what is being held; `figure` puts the body round them.
+ * given moment and what is being held; `solid` puts a body round them, in the
+ * round, for figure.js to light. Where there is no WebGL, `body` draws the
+ * same thing flat.
  *
  * Three live here. One sits on your head, one stands behind your shoulder and
  * one walks through; the first two are shy, and duck when pointed at. Others
@@ -17,7 +19,7 @@
  * along your shoulders too, and turn round where it is too steep.
  */
 (function (win) {
-  var doc = document, TAU = Math.PI * 2, TALL = 118, HEAD = 27;
+  var doc = document, TAU = Math.PI * 2, TALL = 118, HEAD = 28.5;
   var SKIN = 'rgb(213, 222, 172)', INK = 'rgb(133, 159, 82)', FACE = 'rgb(88, 110, 68)';
   var GREEN = 'rgb(143, 188, 82)', DEEP = 'rgb(78, 146, 74)', HOOP = 'rgb(134, 166, 54)';
   var LINE = 1.9;                                    // how much of the pen line shows
@@ -30,9 +32,10 @@
   /* The joints, for a figure 118 tall standing on 0, 0: hips, the lean of its
      back, the head's tilt and where it looks, hands (1 left, 2 right) and feet.
      `mouth` is how far open it is, `slide` moves the head to one side, and
-     `wear` is how far on the sweater is. */
+     `wear` is how far on the sweater is. In the round it can also turn (`yaw`),
+     lean out towards you (`bow`) and put one foot before the other (`stride`). */
   function still() {
-    return { hx: 0, hy: -30, lean: 0, tilt: 0, nod: 0, lx: 0, ly: 0, mouth: 0, slide: 0, wear: 0,
+    return { hx: 0, hy: -30, lean: 0, tilt: 0, nod: 0, lx: 0, ly: 0, mouth: 0, slide: 0, wear: 0, yaw: 0, bow: 0, stride: 0,
              a1x: -23, a1y: -36, a2x: 23, a2y: -36, f1x: -10, f1y: 0, f2x: 10, f2y: 0 };
   }
   var sin = Math.sin, cos = Math.cos;
@@ -43,10 +46,11 @@
       r.f2x = 4 - go * 12 * sin(p); r.f2y = -go * 6 * Math.max(0, -cos(p));
       if (!go) { r.f1x = -9; r.f2x = 9; }
       r.hy = -30 - go * 1.8 * Math.abs(cos(p));
-      r.lean = go * 0.07 * d;
+      r.lean = go * 0.13 * d;
       r.a1x = -17 - go * 12 * sin(p); r.a2x = 17 + go * 12 * sin(p); r.a1y = r.a2y = -37;
       r.tilt = go * 0.05 * sin(p);
       r.lx = go ? 0.4 * d : 0.42 * sin(t * 1.7);     // stopped, it looks about
+      r.yaw = d * (go ? 0.8 : 0.2); r.stride = go * sin(p);
     },
     hoop: function (t, r) {
       var p = t * 5.2;
@@ -67,12 +71,6 @@
       r.f1x = -17; r.f2x = 17;
       r.a1x = -39; r.a2x = 40; r.a1y = -44 - 12 * s; r.a2y = -40 + 9 * s;
       r.lx = -0.12; r.ly = -0.06; r.mouth = o.panic ? 0.9 : 0;
-    },
-    thumb: function (t, r) {                         // leans in, and out comes the thumb
-      var u = (t % 3.6) / 3.6, e = u < 0.16 ? smooth(u / 0.16) : u < 0.78 ? 1 : 1 - smooth((u - 0.78) / 0.16), n = e * sin(t * 7) * (u > 0.3 && u < 0.6 ? 1 : 0);
-      r.lean = -0.05 - 0.13 * e; r.tilt = 0.16 * e + 0.05 * n; r.nod = 2 * n; r.hx = 3 * e;
-      r.a1x = mix(-24, -43, e); r.a1y = mix(-42, -58, e) + 1.5 * n; r.a2x = 25; r.a2y = -33;
-      r.lx = -0.14 * e;
     },
     sweater: function (t, r) {                       // stuck; stuck; out comes the head; and off again
       var u = (t % 8) / 8, w = u < 0.56 ? 0.28 * smooth(u / 0.56) + 0.06 * sin(t * 5) : u < 0.62 ? mix(0.28, 1, smooth((u - 0.56) / 0.06)) : u < 0.9 ? 1 : 1 - smooth((u - 0.9) / 0.1);
@@ -106,6 +104,9 @@
       r.a1x = -22; r.a2x = 22; r.a1y = r.a2y = -7;
       r.f1x = -11 + 2 * sin(t * 2.3); r.f2x = 11 + 2 * sin(t * 2.3 + 1.7); r.f1y = 21 - 3 * Math.max(0, sin(t * 2.3)); r.f2y = 21 - 3 * Math.max(0, sin(t * 2.3 + 2));
       r.lx = 0.25 * sin(t * 0.45);
+      /* in the round it sits a little sideways, and now and then leans out to
+         see whose head this is */
+      r.yaw = 0.16 + 0.1 * sin(t * 0.5); r.bow = smooth(sin(t * 0.62) * 3 - 1.6); r.ly = 0.24 * r.bow;
     },
     nap: function (t, r) { r.nod = 1.1 * sin(t * 1.5); },
     held: function (t, r) {                          // picked up, it kicks
@@ -237,19 +238,6 @@
       g.beginPath(); g.arc(x + cos(a) * (3 + i % 3 * 3), y + sin(a) * (3 + i % 3 * 3), 3, a, a + 2.2); g.stroke();
     }
   }
-  /* a fist with the fingers folded, broad, and a stout thumb up from the side
-     of it nearest the body: it must not be taken for any other finger */
-  function fist(g, x, y) {
-    var i;
-    lump(g, function (p) {
-      cap(p, x - 7, y - 2, 7.5, x - 7, y + 4, 7.5); cap(p, x - 7, y + 1, 10, x + 6, y + 1.5, 10);
-      limb(p, x + 7, y - 3, x + 9.5, y - 10, x + 6.5, y - 17, 6.6, 5.4);
-    }, function () { blot(g, x + 9, y + 9, 15, OLIVE, 0.7); blot(g, x - 2, y - 5, 11, PALE, 0.8); });
-    g.strokeStyle = INK; g.lineWidth = 1.5; g.lineCap = 'round';
-    for (i = -1; i < 2; i++) {
-      g.beginPath(); g.moveTo(x - 15 + Math.abs(i), y + 1 + i * 4.6); g.quadraticCurveTo(x - 9, y + 2 + i * 4.6, x - 4, y + 1 + i * 4.6); g.stroke();
-    }
-  }
   /* half on, it is over the mouth and one sleeve flaps empty; on, the head is
      out of it (and drawn in front) and both hands are through */
   function sweater(g, r, nx, ny, hx, hy) {
@@ -297,8 +285,8 @@
   function body(g, r, o) {
     var t = o.age || 0, act = o.act, nx = r.hx + sin(r.lean) * 31, ny = r.hy - cos(r.lean) * 31;
     var hx = nx + (r.slide || 0) + sin(r.lean + r.tilt * 0.6) * 24, hy = ny - 23 + r.nod, sh = 13.5, seated = act === 'sit', toe = act === 'walk' ? (o.pause ? 0 : 5 * (o.dir || 1)) : 0;
-    var chin = act === 'think', knit = act === 'sweater', thumb = act === 'thumb';
-    function left(on) { arm(g, nx - sh, ny + 5, r.a1x, r.a1y, -1, act !== 'cheer' && !thumb, on); }
+    var chin = act === 'think', knit = act === 'sweater';
+    function left(on) { arm(g, nx - sh, ny + 5, r.a1x, r.a1y, -1, act !== 'cheer', on); }
     function right(on) { arm(g, nx + sh, ny + 5, r.a2x, r.a2y, 1, act !== 'cheer', on); }
     function trunk(p) { cap(p, nx, ny + 3, 16.5, r.hx, r.hy - 2, 20); }
     function shade() {
@@ -309,7 +297,7 @@
 
     if (act === 'hoop') hoop(g, r, t, false);
     if (act === 'teach') pointer(g, r);
-    if (r.a1y < -50 && !chin && !knit && !thumb) left(false);
+    if (r.a1y < -50 && !chin && !knit) left(false);
     if (r.a2y < -50 && !chin && !knit) right(false);
     if (act === 'walk' && (o.dir || 1) > 0 && !o.pause) left(false);
     if (act === 'walk' && (o.dir || 1) < 0 && !o.pause) right(false);
@@ -339,8 +327,7 @@
 
     if (act === 'hoop') hoop(g, r, t, true);
     if (act === 'teach') board(g, r);
-    if (thumb) { left(true); fist(g, r.a1x, r.a1y); }
-    if (r.a1y >= -50 && !knit && !thumb && !(act === 'walk' && !o.pause && (o.dir || 1) > 0)) left(true);
+    if (r.a1y >= -50 && !knit && !(act === 'walk' && !o.pause && (o.dir || 1) > 0)) left(true);
     if (r.a2y >= -50 && !chin && !knit && !(act === 'walk' && !o.pause && (o.dir || 1) < 0)) right(true);
     if (knit && r.wear > 0.6) sweater(g, r, nx, ny, hx, hy);
     face(g, hx, hy, r, o.shut);
@@ -349,13 +336,126 @@
     if (act === 'cheer') { pompom(g, r.a1x - 5, r.a1y - 3, t); pompom(g, r.a2x + 5, r.a2y - 3, t + 1); }
   }
 
+  /* ─── the same, in the round ───────────────────────────────────── */
+
+  /* the kit for figure.js: every joint with a depth of its own, z towards you,
+     and then the whole of it turned. Its shape is the real ones': a round head,
+     a slim body two thirds as wide, and legs that are really there, close
+     together, on small feet. `LIFT` is what those legs add to a pose. */
+  var ROUND = 25, LIFT = 6;
+  function solid(r, o) {
+    var act = o.act, t = o.age || 0, bow = r.bow || 0, extra = [], kit = { extra: extra }, p, hand = {}, elbow = {}, pitch = 0.13, yaw = r.yaw || 0;
+    if (act !== 'sit' && act !== 'nap') { r = Object.assign({}, r); r.hy -= LIFT; r.a1y -= LIFT; r.a2y -= LIFT; }
+    var nx = r.hx + sin(r.lean) * 33, ny = r.hy - cos(r.lean) * 33 + bow * 3, nz = bow * 11;
+    var hx = nx + (r.slide || 0) * 0.85 + sin(r.lean + r.tilt * 0.6) * 21, hy = ny - 20 + r.nod + bow * 5, hz = 1 + bow * 24;
+    var walk = act === 'walk', sit = act === 'sit', knit = act === 'sweater', on = knit && r.wear > 0.6;
+
+    function arm(s) {
+      var x = s < 0 ? r.a1x : r.a2x, y = s < 0 ? r.a1y : r.a2y, sx = nx + s * 9.5, sy = ny + 4.5, z, d, slack, a, h, m;
+      z = 2 + 20 * smooth((26 - Math.abs(x - r.hx)) / 14) * smooth((y + 90) / 16);      // across the front of it, not through it
+      if (walk) { x = r.hx + s * 17; z = s * r.stride * 17 + 3; }
+      if (sit) { x = r.hx + s * 13; y = r.hy - 5; z = 22; }
+      d = Math.hypot(x - sx, y - sy) || 1; slack = Math.max(0, 40 - Math.hypot(d, z)) * 0.6 + 2;
+      m = [(sx + x) / 2 + (sy - y) / d * -slack * s, (sy + y) / 2 + Math.abs(x - sx) / d * slack * 0.7 + (y > sy ? 0 : 2), nz * 0.5 + z * 0.45, 7];
+      [sx, sy, nz].forEach(function (from, i) { m[i] = m[i] * 0.7 + (from + [x, y, z][i]) * 0.15; });      // a soft elbow
+      a = Math.atan2(y - m[1], x - m[0]);
+      h = [x, y, z, 7.2];
+      hand[s] = h; elbow[s] = m;
+      return [[sx, sy, nz, 7.6], m, h, act === 'cheer' ? h.slice() : [x + cos(a) * 4.5, y + sin(a) * 4.5, z + 2, 6.8]];       // a mitten: it has no fingers
+    }
+    function leg(s) {
+      var fx = (s < 0 ? r.f1x : r.f2x) * 0.74, fy = s < 0 ? r.f1y : r.f2y, x = r.hx + s * 6.6, d, kick;
+      if (sit) {                                     // like a doll put on a shelf: legs out, a little apart, and the toes up
+        kick = 2.4 * sin(t * 2.3 + (s < 0 ? 0 : 1.9));
+        return [[r.hx + s * 5.5, r.hy + 3, 2, 8.6], [r.hx + s * 11, r.hy + 4.5, 16, 9], [r.hx + s * 16 + kick * 0.5, r.hy + 5.5 - kick * 0.4, 29, 8.8], [r.hx + s * 17 + kick, r.hy + 1 - kick * 0.5, 33, 8.4]];
+      }
+      if (walk) { fx = r.hx + s * 6.2; d = -s * r.stride * 22; return [[x, r.hy - 1, 0, 8.4], [(x + fx) / 2, r.hy + 10, d * 0.5 + 1, 9.7], [fx, fy - 9, d, 9], [fx, fy - 7, d + 5.4, 7]]; }
+      return [[x, r.hy - 1, 0, 8.4], [(x + fx) / 2 + s * 0.5, (r.hy + fy - 10) / 2, 0.4, 9.7], [fx + s * 0.3, fy - 9, 0, 9], [fx + s * 0.8, fy - 7, 4.6, 7]];
+    }
+
+    if (act === 'nap') {                             // face down on a pillow
+      var b = r.nod;
+      p = [[-2, -17 - b * 0.5, 0, 12.5], [-30, -16 - b * 0.7, 0, 15.5], [24, -36 - b * 0.4, 5, ROUND],
+           [4, -17, 9, 7.4], [9, -10, 19, 6.8], [18, -8.5, 25, 6.8], [4, -18, -9, 7.4], [9, -18, -14, 6.8], [17, -17, -16, 6.8],
+           [-32, -12.5, 6.5, 8.6], [-52, -10, 8, 9.4], [-68, -9, 8.5, 8.8], [-73, -8, 8.5, 7.8], [-32, -13.5, -6.5, 8.6], [-50, -12, -8, 9.4], [-65, -11, -8.5, 8.8], [-70, -10, -8.5, 7.8],
+           [24, -8, 25, 6.2], [18, -17, -17, 6]];
+      kit.block = [27, -7.5, 2, 2]; kit.blockSize = [29, 8, 23, 7.5]; kit.blockTurn = -0.04;
+      kit.look = [0.42, 0.2, 0.2, 1]; kit.mouth = [0.25 + 0.2 * b, 1];
+      pitch = 0.2;
+    } else {
+      p = [[nx, ny + 3, nz, 12.8], [r.hx, r.hy - (sit ? 2 : 4), 1.5, sit ? 15.4 : 14.8], [hx, hy, hz, ROUND]].concat(arm(-1).slice(0, 3), arm(1).slice(0, 3), leg(-1), leg(1), [arm(-1)[3], arm(1)[3]]);
+      kit.look = [r.tilt, Math.asin(clamp(r.lx, -0.9, 0.9)) * (walk ? 0.4 : 1), Math.asin(clamp(r.ly, -0.9, 0.9)) - 0.03, o.shut ? 1 : 0];
+      kit.mouth = [r.mouth, 1];
+    }
+
+    if (act === 'cheer') [-1, 1].forEach(function (s) { var h = hand[s]; extra.push([[h[0] + s * 5, h[1] - 4, h[2] + 3, 12], [h[0] + s * 6, h[1] - 5, h[2] + 3, 12], 3]); });
+    if (act === 'hoop') { kit.ring = [r.hx * 0.35, r.hy - 13, 0, 41]; kit.ringTo = [0.1 * sin(t * 5.2), -0.973, 0.21, 2.9]; kit.ringMat = 2; }
+    if (act === 'teach') {
+      kit.block = [r.hx + 1, r.hy - 13, 21, 2]; kit.blockSize = [12, 15.5, 2, 1.2]; kit.blockTurn = -0.42 + r.lean;
+      p[5] = [r.hx - 12, r.hy - 6, 22, 7.2]; p[17] = [r.hx - 7, r.hy - 5, 26, 6.6]; p[4][0] -= 4;       // it has hold of the corner
+      extra.push([[r.a2x - 3, r.a2y + 5, hand[1][2] + 4, 1.4], [r.a2x + 15, r.a2y - 26, hand[1][2] + 4, 1.2], 2]);
+    }
+    if (knit) {
+      var c = on ? ny - 3 : hy + 2 + 7 * r.wear, hem = ny + mix(15, 29, r.wear), e = elbow[-1], q = hand[-1], w = Math.sqrt(Math.max(0, ROUND * ROUND - (c - hy) * (c - hy)));
+      kit.ring = [on ? nx : hx, c, on ? nz : hz, on ? 12 : w + 1.8]; kit.ringTo = [-r.tilt * 0.8, -0.95, 0.24, on ? 4.4 : 3.8]; kit.ringMat = 5;
+      extra.push([[nx, ny + 5, nz, on ? 15.4 : 17], [r.hx, hem - 10, 1.5, 18.4], 4]);
+      if (!on) extra.push([[hx, hy, hz, ROUND + 2], [nx, ny + 8, nz, 17.6], 4.3]);                  // over the lower half of its head, as far as the collar
+      extra.push([p[3].slice(0, 3).concat(9.4), e.slice(0, 3).concat(9), 4]);
+      if (on) extra.push([e.slice(0, 3).concat(9), [mix(e[0], q[0], 0.7), mix(e[1], q[1], 0.7), mix(e[2], q[2], 0.7), 8.6], 4]);
+      else extra.push([e.slice(0, 3).concat(9), [q[0], q[1], q[2], 9], 4], [[q[0], q[1], q[2], 9], [q[0] - 8, q[1] - 5, q[2] + 3, 7.8], 4]);   // this sleeve is empty, and flaps
+      if (!on) { p[8][2] = 25; p[18][2] = 27; p[7][0] += 6; p[7][2] = 16; }                  // the other hand has hold of the front
+      var B = p[18];
+      function along(u) {                            // a place on that arm, for the sleeve to follow
+        return [0, 1, 2].map(function (i) { var a = p[6][i], b = B[i]; return a * (1 - u) * (1 - u) + (2 * p[7][i] - (a + b) / 2) * 2 * u * (1 - u) + b * u * u; });
+      }
+      extra.push([along(0).concat(9.4), along(0.42).concat(9.2), 4], [along(0.42).concat(9.2), along(0.78).concat(9), 4]);
+    }
+
+    /* now turn it, on its own feet, and look at it from a little above */
+    function turn(a) {
+      var x = a[0] - r.hx, z = a[2], X = x * cos(yaw) + z * sin(yaw), Z = z * cos(yaw) - x * sin(yaw);
+      return [r.hx + X, a[1] + Z * pitch, Z, a[3]];
+    }
+    kit.p = p.map(turn);
+    extra.forEach(function (x) { x[0] = turn(x[0]); x[1] = turn(x[1]); });
+    if (kit.block) kit.block = turn(kit.block);
+    if (kit.ring) kit.ring = turn(kit.ring);
+    kit.look[1] += yaw * 0.85; kit.look[2] += pitch * 0.6;
+    return kit;
+  }
+
+  /* one figure on the sheet, `s` of its full size, with its feet at x, y */
+  var FINE = win.matchMedia && win.matchMedia('(pointer: coarse)').matches ? 1 : 1.5;
+  function cast(r, o, K, s, x, y) {
+    var k = K * s * (K * s < 2.2 ? FINE : 1), w = Math.ceil(172 * k), h = Math.ceil(182 * k), c = win.Figure && win.Figure.draw(solid(r, o), w, h, k, o.flip);
+    if (!c) return false;
+    pad.imageSmoothingQuality = 'high';
+    pad.drawImage(c, 0, 0, w, h, x - 86 * s, y - 148 * s, w / k * s, h / k * s);
+    return true;
+  }
+  function inTheRound(r, o, K) {
+    var t = o.age || 0, up;
+    if (o.act === 'stack') {
+      up = above(r, o);
+      return cast(r, { act: 'cheer', age: t, shut: o.shut, flip: o.flip }, K, 0.76, 0, 0) &&
+             cast(up, { act: 'cheer', age: t + 2, shut: (t % 5.1) > 4.94, flip: o.flip }, K, 0.76, (r.hx + 17) * 0.76, (r.hy - 36) * 0.76);
+    }
+    if (!cast(r, o, K, 1, 0, 0)) return false;
+    if (o.act === 'nap') asleep(pad, t);
+    return true;
+  }
+
   /* one on the other's shoulder, a leg in the air */
-  function stack(g, r, o) {
+  function above(r, o) {
     var t = o.age || 0, p = t * (o.panic ? 15 : 3.4), s = sin(p), up = still();
     up.hx = 3 + 1.6 * sin(t * 1.7 + 0.5); up.lean = -0.07 + 0.04 * s; up.tilt = 0.08 + 0.04 * s;
     up.f1x = -1; up.f2x = 33 + 2 * s; up.f2y = -21 - 5 * s;
     up.a1x = -36; up.a2x = 33; up.a1y = -84 - 9 * s; up.a2y = -72 + 13 * s; up.mouth = o.panic ? 1 : 0;
     up.lx = r.lx - 0.08; up.ly = r.ly + 0.06;
+    return up;
+  }
+  function stack(g, r, o) {
+    var t = o.age || 0, up = above(r, o);
     g.save();
     g.scale(0.76, 0.76);
     body(g, r, { act: 'cheer', age: t, shut: o.shut });
@@ -366,7 +466,7 @@
 
   /* face down on a pillow */
   function nap(g, r, t) {
-    var b = r.nod, i, u;
+    var b = r.nod;
     lump(g, function (p) { limb(p, -30, -14, -48, -13, -66, -9, 10.5, 7.5); });
     lump(g, function (p) { cap(p, -4, -17 - b * 0.5, 15.5, -32, -15 - b * 0.7, 15); limb(p, -32, -11, -50, -9, -70, -7.5, 11, 7); }, function () {
       blot(g, 4, -16, 26, OLIVE, 0.75); blot(g, -34, -3, 24, OLIVE, 0.4); blot(g, -24, -25, 16, PALE, 0.6);
@@ -375,8 +475,12 @@
          function () { blot(g, 30, 0, 26, '86, 160, 60', 0.7); }, GREEN, DEEP);
     face(g, 26, -34 - b * 0.4, { tilt: 0.42, lx: 0.16, ly: 0.16, mouth: 0.25 + 0.2 * b, nod: 0 }, true);
     lump(g, function (p) { limb(p, -6, -11, 4, -2, 15, -7, 7.6, 7); });
+    asleep(g, t);
+  }
+  function asleep(g, t) {
+    var i, u;
     g.fillStyle = 'rgb(206, 224, 150)';
-    for (i = 0; i < 2; i++) {                        // and it is asleep
+    for (i = 0; i < 2; i++) {
       u = (t * 0.32 + i * 0.5) % 1;
       g.save(); g.globalAlpha *= sin(u * Math.PI) * 0.9;
       g.font = '500 ' + (9 + 6 * u) + 'px "DM Mono", monospace';
@@ -395,7 +499,8 @@
     pad.setTransform(1, 0, 0, 1, 0, 0);
     pad.clearRect(0, 0, w + 1, h + 1);
     pad.setTransform(K, 0, 0, K, 86 * K, 148 * K);
-    if (o.act === 'stack') stack(pad, o.rig || pose(o), o);
+    if (inTheRound(o.rig || pose(o), o, K)) { /* done */ }
+    else if (o.act === 'stack') stack(pad, o.rig || pose(o), o);
     else if (o.act === 'nap') nap(pad, o.rig || pose(o), o.age || 0);
     else body(pad, o.rig || pose(o), o);
 
@@ -419,9 +524,9 @@
 
   /* `top(x)` is how far down the picture you begin in that column, or null */
   function open(W, H, top) {
-    var MOST = 7, FLOOR = H - 32, TURNS = ['sweater', 'walk', 'stack', 'thumb', 'hoop', 'think', 'nap', 'teach', 'cheer', 'sit'], turn = 0, made = [];
+    var MOST = 7, FLOOR = H - 32, TURNS = ['sweater', 'walk', 'stack', 'hoop', 'think', 'nap', 'teach', 'cheer', 'sit'], turn = 0, made = [];
     var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    var onHead = { act: 'sit', high: 128, age: 0, out: 0, shy: 0.8 };
+    var onHead = { act: 'sit', high: 128, age: 0, out: 0, shy: 0.8, turn: 0 };
     var behind = { act: 'wave', high: 196, age: 2, out: 0, shy: 1.6, acts: 0 };
     var passer = { act: 'walk', high: 150, age: 4, out: 1, x: -90, y: FLOOR, dir: 1, step: 0, away: 1.5, rest: 4 };
 
@@ -464,7 +569,13 @@
       /* on your head, if there is room above it */
       if (face) { x = clamp(face.x + face.r * 0.15, 60, W - 60); seat = top(x); }
       there = seat !== null && seat > 96 && seat < face.y && !onHead.off;
-      if (there) { onHead.x = follow(onHead.x, x, dt, 0.14); onHead.seat = follow(onHead.seat, seat + 9, dt, 0.09); }
+      if (there) {
+        /* it is as big as suits your head, and sits square on it where it slopes */
+        var l = top(clamp(x - 34, 2, W - 2)), q = top(clamp(x + 34, 2, W - 2)), high = clamp(face.r * 1.5, 104, 168);
+        onHead.x = follow(onHead.x, x, dt, 0.14); onHead.high = follow(onHead.high, high, dt, 0.3);
+        onHead.seat = follow(onHead.seat, seat + 0.07 * onHead.high, dt, 0.09);
+        onHead.turn = follow(onHead.turn, l === null || q === null ? 0 : clamp(Math.atan2(q - l, 68) * 0.6, -0.24, 0.24), dt, 0.25);
+      }
       shy(onHead, 0.5);
       onHead.out = clamp(onHead.out + (there && !onHead.shy ? dt / 0.6 : -dt / 0.22), 0, 1);
       onHead.y = onHead.seat + (1 - smooth(onHead.out)) * 16;
@@ -478,7 +589,7 @@
         behind.base = follow(behind.base, clamp(face.y + face.r * 2, 200, H + 60), dt, 0.1);
       }
       shy(behind, 0.6);
-      if (!behind.out && behind.shy > 0 && !behind.changed) { behind.act = ['wave', 'thumb', 'cheer', 'think'][behind.acts++ % 4]; behind.changed = true; }
+      if (!behind.out && behind.shy > 0 && !behind.changed) { behind.act = ['wave', 'hoop', 'cheer', 'think'][behind.acts++ % 4]; behind.changed = true; }
       if (behind.out > 0.5) behind.changed = false;
       behind.out = clamp(behind.out + (face && !behind.shy && !behind.off ? dt / 0.7 : -dt / 0.25), 0, 1);
       behind.y = behind.base + (1 - smooth(behind.out)) * behind.high * 0.8;
@@ -530,7 +641,7 @@
       for (i = made.length - 1; i >= 0; i--) if (!made[i].held && !made[i].going && hit(made[i])) return made[i];
       o = [passer, onHead, behind].filter(function (r) { return !r.off && r.out > 0.5 && hit(r); })[0];
       if (!o || look) return o || null;
-      t = { smiski: true, act: o.act, flip: !!o.flip, dir: o.dir || 1, step: o.step, pause: o.pause, rest: 3, x: o.x, y: o.y, high: o.high, size: (o.high - 80) / 190,
+      t = { smiski: true, act: o.act, turn: 0, flip: !!o.flip, dir: o.dir || 1, step: o.step, pause: o.pause, rest: 3, x: o.x, y: o.y, high: o.high, size: (o.high - 80) / 190,
             held: false, age: o.age, rig: o.rig, now: o.now, drawn: o.drawn, on: o === onHead, fall: 0, squash: 0, going: 0, gone: false };
       o.off = true; o.out = 0;
       made.push(t);
@@ -539,7 +650,7 @@
     s.lift = function (o) { o.y -= o.high * 0.45; o.on = false; o.fall = 0; };       // from its feet to its middle
 
     /* how much room it needs to each side */
-    var WIDE = { hoop: 0.48, cheer: 0.46, stack: 0.42, thumb: 0.4, sweater: 0.38, nap: 0.66 };
+    var WIDE = { hoop: 0.48, cheer: 0.46, stack: 0.42, sweater: 0.38, nap: 0.66 };
     function half(o) { return (WIDE[o.act] || 0.32) * o.high; }
     function level(o, t) { return t !== o && !t.held && !t.going && t.high && Math.abs(t.y - o.y) < 0.5 * (o.high + t.high) / 2; }
     /* it stays whole inside the picture, and off its neighbours */
@@ -599,7 +710,18 @@
     }
     s.behind = function (g, alpha) { if (behind.base !== undefined) show(g, behind, alpha * Math.min(1, smooth(behind.out) * 3)); };
     s.front = function (g, alpha) {
-      if (onHead.seat !== undefined) show(g, onHead, alpha * smooth(onHead.out));
+      if (onHead.seat !== undefined) {
+        if (onHead.out && !onHead.off) {             // its weight on your hair
+          g.save();
+          g.translate(onHead.x, onHead.seat - 0.03 * onHead.high); g.rotate(onHead.turn); g.scale(1, 0.3);
+          var dim = g.createRadialGradient(0, 0, 0, 0, 0, onHead.high * 0.42);
+          dim.addColorStop(0, 'rgba(24, 34, 22, 0.5)'); dim.addColorStop(0.55, 'rgba(24, 34, 22, 0.28)'); dim.addColorStop(1, 'rgba(24, 34, 22, 0)');
+          g.globalAlpha = alpha * smooth(onHead.out); g.fillStyle = dim;
+          g.fillRect(-onHead.high / 2, -onHead.high / 2, onHead.high, onHead.high);
+          g.restore();
+        }
+        show(g, onHead, alpha * smooth(onHead.out));
+      }
       show(g, passer, alpha * smooth(passer.out));
       made.forEach(function (o) { show(g, o, alpha * (1 - smooth(o.going)), o.held ? o.high * 0.45 : 0); });
     };

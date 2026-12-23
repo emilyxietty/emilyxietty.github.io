@@ -12,6 +12,34 @@
   var nav = head && head.querySelector('.site-nav');
   if (!head || !nav) return;
 
+  /* The photo booth is black and the other pages are pale, so going from one to
+     the other the page first goes over into the colour of the next. */
+  var DARK = '#080808', PALE = '#dfeae5', booth = /photobooth/.test(location.pathname), veil = null;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function isBooth(a) { return /photobooth\.html/.test(a.pathname); }
+  head.addEventListener('click', function (e) {
+    var a = e.target.closest('a');
+    if (!a || calm || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || isBooth(a) === booth) return;
+    e.preventDefault();
+    if (veil) return;
+    veil = doc.createElement('div');
+    veil.className = 'site-veil';
+    veil.style.background = booth ? PALE : DARK;
+    doc.body.appendChild(veil);
+    void veil.offsetWidth;                           // so that it starts from clear
+    veil.classList.add('is-down');
+    setTimeout(function () { location.href = a.href; }, 520);
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && veil) { veil.remove(); veil = null; } });       // back again, from the browser's memory
+  Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {        // the camera is a large picture: have it ready
+    if (booth || !isBooth(a)) return;
+    a.addEventListener('pointerenter', function () {
+      var l = doc.createElement('link');
+      l.rel = 'prefetch'; l.as = 'image'; l.href = '../static/photobooth/camera.webp?v=3';
+      doc.head.appendChild(l);
+    }, { once: true });
+  });
+
   var word = doc.createElement('button');
   word.type = 'button';
   word.className = 'site-menu';

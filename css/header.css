@@ -124,6 +124,17 @@
     .site-head.has-menu .site-nav a[aria-current="page"] { opacity: 1; }
 }
 
+/* between a pale page and the black one of the photo booth (js/header.js) */
+.site-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.5s cubic-bezier(0.45, 0, 0.4, 1);
+}
+
+.site-veil.is-down { opacity: 1; }
+
 @media print {
-    .site-head { display: none; }
+    .site-head, .site-veil { display: none; }
 }

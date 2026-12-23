@@ -45,6 +45,9 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
 - `css/header.css` — the one top header shared by the inner pages (name on
   the left back to the pond, the pages on the right). Each inner page has
   the same `<header class="site-head">` markup; change it in all of them.
+- Going to or from the photo booth, whose page is black, the page darkens
+  first: `js/header.js` lays a `.site-veil` over the inner pages, and the
+  pond washes out to `NIGHT` in place of its usual pale (`js/pond.js`).
 - `ghiblify/picks.html` — the Ghiblify demo as the site shows it: it loads
   `ghiblify/demo/` untouched and narrows its backgrounds to the list in
   `PICKS`. `pages/ghiblify.html` frames this file, not `demo/index.html`.
@@ -91,28 +94,50 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     put the sound to sleep as the camera comes on: `listen` watches its clock
     and wakes it.
   - `photobooth.html` (`static/photobooth/`): a photo booth with two
-    rooms, chosen by the words under the window. They can be changed
-    before "step in" too. In "pond" the camera's whole picture, room
-    included, is a softly lit reflection on moving water (`water.js`,
-    WebGL: `kind` is the filter; Emily wants it light and cute, with no
-    cut-out edges and her background kept), and koi swim under the
-    surface through it, all one way round, keeping apart, bending as
-    they turn, staying inside the picture and off faces. In "smiski"
-    (`smiski.js`) the lights are low and small glowing figures, drawn
-    from scratch each frame on a few joints, sit on the person's head,
+    rooms, chosen by the words under the window. The page opens as
+    the front of a twin-lens camera, straight on and edge to edge
+    (`camera.webp`, a render, no brand on it), with "touch to start" on its
+    screen. That screen is the
+    window itself drawn small (`stand` in `photobooth.js`, `.is-front` in
+    the css: both hold where the screen is in the picture), so the room is already moving in it, and touching it grows it into the
+    window. The camera stays round it, black, all the way: `camera-near.webp`
+    is the same render closer up (without the red button, which would sit
+    under the menu), and the finished strip lies on `leather.webp`.
+    The rooms can be changed there too. In "tank" the camera's picture is
+    only made a little darker (`light.js`, WebGL; Emily wants her real room, with
+    no background removed) and one fish swims in it, at a depth of its own,
+    in front of the person or behind and round their face (`goldfish.js`,
+    WebGL 2: a fish on a spine, lit in the round, then written out in small
+    characters like ASCII art, `TYPE`; its eye is a dark gap with one bright
+    character in it). In "smiski"
+    (`smiski.js`) the lights are low and small glowing figures, in the round
+    (`smiski.js` has the joints, `solid` puts a body on them, and `figure.js`,
+    a WebGL shader, lights it; Emily wants them like the real
+    ones: a round head two fifths of the height, a slim smooth body with no
+    joint sticking out, so each limb is one curve, `bend`, small eyes far
+    apart, hardly a nose), sit on the person's head,
     stand behind them, walk along their shoulders and do things (`ACTS`:
-    walk, hoop, cheer, stack, thumb, sweater, think, teach, sit, nap);
-    adding one means adding a pose to `ACTS` and to `TURNS`. Pinching
-    and opening the fingers makes a koi or a smiski (a mouse presses and
+    walk, hoop, cheer, stack, sweater, think, teach, sit, nap);
+    adding one means adding a pose to `ACTS` and to `TURNS`. A finger heart
+    (thumb crossed over the first finger: `crossed`, `adore`) sends pixel hearts up
+    in either room (`PIXELS`). Pinching
+    and opening the fingers makes a fish or a smiski (a mouse presses and
     drags); one already there can be picked up, pulled out of the
-    picture or clicked away, and "clear" empties the booth; a peace
-    sign, the red mark or space takes four photos. `photobooth.js` finds
+    picture or clicked away, and "clear" empties the booth; a peace sign, the red mark or space takes the photos: 1, 2 or 4, chosen
+    beside "clear" (`SHAPES`: four are a 2 x 6 in strip, two a 4 x 6 in card,
+    one a 4 x 3 in card). `photobooth.js` finds
     hands, faces and the person's outline with MediaPipe, loaded from a
-    CDN only after "step in"; no picture leaves the page. `paint.js`
-    holds the paintings (the koi copied from the music page, a lily and
-    a bubble that are resting) and the ragged edge every picture has.
-    The strip is 2 x 6 in at 600 dpi, and prints twice on a 4 x 6 in
-    sheet.
+    CDN only after "touch to start"; no picture leaves the page. `paint.js`
+    holds the paintings (the koi copied from the music page, now only a
+    sticker, a lily and a bubble that are resting) and the ragged edge every picture has.
+    Once the strip is out it can be decorated (`decorate.js`): six
+    colours of paper (`PAPERS`) and painted stickers (`kinds`), tapped
+    or dragged on, sized by the dot at the corner, and pulled off to
+    remove; `finish` in `photobooth.js` makes the picture that is saved
+    and printed a moment after each change. Pulling the strip down
+    by its paper (`keep`, `pull`) takes it out of the slot, and only then are
+    there save, share, print and again; pushed back up it can be decorated again. Everything prints on one 4 x 6 in sheet: the strip twice, two photos once,
+    one photo twice.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the
