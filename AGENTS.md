@@ -86,7 +86,10 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     the right hand (`moveFish`). The left hand's chords are the drops.
     `music.html?sound=keys` (or `ocarina`, `hands`) opens on that sound.
     The camera waits for a first tap that is not on another sound, a link
-    or the "?" (`begin`).
+    or the "?" (`begin`). That tap is heard as a drop (`plip`), and the
+    camera picture stays faint until hands can play (`is-ready`). A phone may
+    put the sound to sleep as the camera comes on: `listen` watches its clock
+    and wakes it.
   - `photobooth.html` (`static/photobooth/`): a photo booth with three
     rooms, chosen by the words under the window. In "pond" the camera's
     whole picture, room included, is a softly lit reflection on moving

@@ -159,6 +159,7 @@
     if (camera.state === 'learning') tell('learning what hands look like · ' + (progress() < 1 ? Math.floor(progress() * 100) + '%' : 'nearly there'));
     var list = camera.state === 'on' ? LESSON : camera.state === 'none' ? MOUSE_LESSON : null;
     if (!list) return;
+    if (deaf()) { tell('the sound has gone to sleep. tap the water to wake it'); return; }
     if (voice.bloom > 0.12) done.sung += dt;
     if (chord.grow > 0.12) done.grown += dt;
     if (step === list.length - 1) done.after += dt;
@@ -209,7 +210,8 @@
     stop(camera.stream);
     camera.stream = null;
     if (camera.video) camera.video.srcObject = null;
-    frameBox.classList.remove('is-on');
+    frameBox.classList.remove('is-on', 'is-ready');
+    camera.ready = false;
     mg.clearRect(0, 0, map.width, map.height);
     camera.state = 'off';
   }
@@ -416,6 +418,7 @@
     if (camera.state !== 'on' || !v || v.readyState < 2 || v.currentTime === camera.last) return;
     camera.last = v.currentTime;
     try { r = camera.finder.detectForVideo(v, win.performance.now()); } catch (e) { return; }
+    if (!camera.ready) { camera.ready = true; frameBox.classList.add('is-ready'); }               // the first look is a slow one: only now do hands play
     z = P.size();
     /* the picture covers the page, mirrored, and a little larger than it, so
        the edges can be reached without leaving the camera's view */
@@ -835,6 +838,7 @@
     var ac = P.audio(), c, i, d, lp, len, noise, b;
     if (!ac || choir) return;
     c = choir = { ac: ac, from: ac.currentTime };
+    ear = { clock: -1, moved: P.now(), asked: 0 };
     c.out = gain(ac, 0, P.bus());
     c.out.gain.setTargetAtTime(1, ac.currentTime, 0.2);
 
@@ -888,6 +892,49 @@
       c.out.disconnect();
       c.echo.disconnect();
     }, 1500);
+  }
+
+  /* A phone may put the sound to sleep as its camera comes on, and with hands
+     in the air nobody taps to wake it. So its clock is watched: if that stands
+     still the sound is asked for again, every second, whatever state it says
+     it is in. If it still will not come, the words ask for a tap. */
+  var ear = { clock: -1, moved: 0, asked: 0 };
+
+  function rouse() {
+    var ac = choir && choir.ac, p;
+    if (!ac) return;
+    function go() { return ac.resume(); }
+    try { p = ac.state === 'running' ? ac.suspend().then(go) : go(); } catch (e) { return; }
+    if (p && p.catch) p.catch(function () { /* asked again in a second */ });
+  }
+
+  function listen(t) {
+    var ac = choir && choir.ac;
+    if (!ac) return;
+    if (ac.currentTime !== ear.clock) { ear.clock = ac.currentTime; ear.moved = t; }
+    if (t - ear.moved > 0.5 && t - ear.asked > 1) { ear.asked = t; rouse(); }
+  }
+  function deaf() { return !!choir && P.now() - ear.moved > 1.6; }
+
+  /* The first tap is a drop falling in the water, heard as well as seen, so
+     that it is plain the sound is on while the camera is got ready. */
+  function plip(x, y) {
+    var z = P.size(), c = choir, t, o, g;
+    if (x == null) { x = z.W / 2; y = z.H / 2; }
+    if (pool) pool.hit(x, y, 14 * z.S, 1.3); else rings.push({ x: x, y: y, r: 62 * z.S, born: P.now(), dots: P.dots(18) });
+    if (!c) return;
+    t = c.ac.currentTime + 0.02;                // if the sound is still waking, its clock waits too
+    g = gain(c.ac, 0, P.bus());
+    o = c.ac.createOscillator();
+    o.frequency.setValueAtTime(hz(67), t);
+    o.frequency.exponentialRampToValueAtTime(hz(84), t + 0.07);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.3, t + 0.012);
+    g.gain.setTargetAtTime(0, t + 0.05, 0.07);
+    o.connect(g);
+    o.start(t);
+    o.stop(t + 0.8);
+    o.onended = function () { g.disconnect(); };
   }
 
   /* struck again: out of the way for an instant, then a little louder than it was */
@@ -1268,6 +1315,7 @@
       feel(t, dt);
       gestures(t, dt);
       sing();
+      listen(t);
       teach(dt);
     }
 
@@ -1306,14 +1354,17 @@
   var begun = false;
   var ELSEWHERE = '.keys-sounds button:not([value="hands"]), .site-head, .help, .help-btn';
   function begin(e) {
+    var r;
     if (begun || !on) return;
     if (e && e.target && e.target.closest && e.target.closest(ELSEWHERE)) return;
     if (e && e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || /^(Tab|Shift|Control|Alt|Meta|Escape|\?)$/.test(e.key))) return;
     begun = true;
     openChoir();
+    if (e && e.type === 'pointerup' && e.target === P.canvas) { r = P.canvas.getBoundingClientRect(); plip(e.clientX - r.left, e.clientY - r.top); } else plip();
     openCamera();
   }
   ['pointerup', 'keydown'].forEach(function (type) { win.addEventListener(type, begin); });
+  win.addEventListener('pointerup', function () { if (on && deaf()) rouse(); });
 
   P.frame = frame;
   P.onMode = function (m) {

@@ -1679,9 +1679,17 @@
 
   var ac = null, bus = null, wave = null, reed = null;
 
+  /* an iPhone has a third kind of quiet, 'interrupted', so: anything but running */
+  function nudge() {
+    var p;
+    if (ac.state === 'running') return;
+    try { p = ac.resume(); } catch (e) { return; }
+    if (p && p.catch) p.catch(function () { /* not until it is tapped */ });
+  }
+
   function audio() {
     if (ac) {
-      if (ac.state === 'suspended') ac.resume();
+      nudge();
       return ac;
     }
     var AC = win.AudioContext || win.webkitAudioContext;
@@ -1727,7 +1735,7 @@
     reed = ac.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, 0.07, 0.13, 0.025, 0.02]));
 
     ac.onstatechange = flush;
-    if (ac.state === 'suspended') ac.resume();
+    nudge();
     return ac;
   }
 

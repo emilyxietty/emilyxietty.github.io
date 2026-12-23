@@ -725,7 +725,9 @@ body {
     transition: opacity 0.6s ease, visibility 0.6s;
 }
 
-.hands-picture.is-on { opacity: 1; visibility: visible; }
+/* faint until the hands can play */
+.hands-picture.is-on { opacity: 0.3; visibility: visible; }
+.hands-picture.is-on.is-ready { opacity: 1; }
 
 .hands-picture video,
 .hands-picture canvas {
