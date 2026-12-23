@@ -4,6 +4,7 @@
  * The Christmas booth (pages/photobooth.html): a quiet evening with snow coming
  * down, a string of lights along the top, a small pine in a pot, and shaggy
  * caramel puppies in striped scarves, with a robin that goes about with them.
+ * It is drawn like a printed card: a thick ink line, flat colour, fat snow.
  *
  * The puppies live as the smiskis do (smiski.js, `open`): one sits on your
  * head, one is behind your shoulder, one trots through, and others are made
@@ -13,15 +14,20 @@
  */
 (function (win) {
   var doc = document, TAU = Math.PI * 2, TALL = 112, sin = Math.sin, cos = Math.cos;
-  var S = win.Smiski, cap = S.tools.cap, limb = S.tools.limb, blot = S.tools.blot;
-  var FUR = 'rgb(224, 176, 124)', INK = 'rgb(134, 92, 62)', EAR = 'rgb(170, 113, 74)', CREAM = 'rgb(250, 240, 222)', DARK = 'rgb(76, 54, 46)';
-  var BERRY = 'rgb(190, 74, 72)', PINE = 'rgb(88, 134, 104)', PINK = 'rgb(232, 132, 128)', GOLD = 'rgb(240, 198, 104)';
-  var BULBS = ['238, 168, 96', '222, 104, 96', '246, 214, 130', '126, 178, 142'];
+  var S = win.Smiski, cap = S.tools.cap, limb = S.tools.limb, glow = S.tools.blot;
+  var FUR = 'rgb(236, 172, 104)', INK = 'rgb(36, 30, 34)', EAR = 'rgb(150, 88, 54)', CREAM = 'rgb(255, 248, 234)', DARK = INK;
+  var BERRY = 'rgb(208, 48, 46)', PINE = 'rgb(46, 128, 84)', PINK = 'rgb(240, 128, 126)', GOLD = 'rgb(250, 198, 72)';
+  var BULBS = ['246, 146, 58', '214, 52, 48', '250, 206, 78', '58, 146, 96', '52, 104, 178'];
   var TAN = '184, 122, 72', LIGHT = '246, 214, 168';
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
   function mix(a, b, u) { return a + (b - a) * u; }
-  function lump(g, draw, fill, shade, ink) { S.tools.lump(g, draw, shade, fill || FUR, ink || INK); }
+  function lump(g, draw, fill, shade) { S.tools.lump(g, draw, shade, fill || FUR, INK, 2.5); }
+  /* colour here is flat: of the shading only the pale tips and the cheeks are kept */
+  function blot(g, x, y, r, c) {
+    if (c === '250, 240, 222') { g.fillStyle = CREAM; round(g, x, y, r * 0.8, r * 0.8); }
+    else if (c === '236, 128, 108') { g.fillStyle = 'rgba(232, 104, 84, 0.5)'; round(g, x, y, r * 0.62, r * 0.46); }
+  }
   function round(g, x, y, a, b, turn) { g.beginPath(); g.ellipse(x, y, a, b, turn || 0, 0, TAU); g.fill(); }
 
   /* ─── what each is doing ───────────────────────────────────────── */
@@ -72,7 +78,7 @@
   /* ─── how one is drawn ─────────────────────────────────────────── */
 
   function tufts(g, list, c, w) {                    // the shag: a few strokes of the pen
-    g.strokeStyle = c || INK; g.lineWidth = w || 1.4; g.lineCap = 'round';
+    g.strokeStyle = c || INK; g.lineWidth = w || 1.8; g.lineCap = 'round';
     list.forEach(function (q) { g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke(); });
   }
 
@@ -157,9 +163,12 @@
   function star(p, x, y, r, turn) { for (var i = 0; i < 10; i++) { var a = turn - Math.PI / 2 + i * TAU / 10, q = i % 2 ? r * 0.5 : r; p[i ? 'lineTo' : 'moveTo'](x + cos(a) * q, y + sin(a) * q); } p.closePath(); }
   function bulb(g, x, y, i, t, k) {                  // one of the string: its light, then itself
     var c = BULBS[i % BULBS.length], on = 0.62 + 0.38 * sin(t * 1.7 + i * 2.1);
-    blot(g, x, y, 15 * k, c, 0.75 * on);
-    g.fillStyle = 'rgb(' + c + ')'; round(g, x, y, 3.3 * k, 4.4 * k);
-    g.fillStyle = 'rgba(255, 252, 232, ' + 0.85 * on + ')'; round(g, x - 0.6 * k, y - 0.8 * k, 1.7 * k, 2.3 * k);
+    glow(g, x, y, 14 * k, c, 0.7 * on);
+    g.strokeStyle = g.fillStyle = INK; g.lineWidth = 1.5 * k; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x, y + 6 * k); g.bezierCurveTo(x - 6 * k, y + 1 * k, x - 3.6 * k, y - 4 * k, x, y - 4 * k); g.bezierCurveTo(x + 3.6 * k, y - 4 * k, x + 6 * k, y + 1 * k, x, y + 6 * k); g.stroke();
+    g.fillRect(x - 1.9 * k, y - 6 * k, 3.8 * k, 2.6 * k);
+    g.fillStyle = 'rgb(' + c + ')'; g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, ' + 0.8 * on + ')'; round(g, x - 1.2 * k, y - 0.6 * k, 0.8 * k, 1.5 * k);
   }
 
   function sitting(g, r, o) {
@@ -184,7 +193,7 @@
     if (r.p2y >= -24) paw(r.p2x, r.p2y, 1);
     if (act === 'lights') {                          // it has got itself into these
       [[-29, -14, 0, 4, 29, -26], [-26, -34, 0, -18, 25, -44]].forEach(function (w, n) {
-        tufts(g, [w], 'rgb(58, 92, 72)', 1.8);
+        tufts(g, [w], INK, 1.8);
         for (i = 0; i < 4; i++) { a = (i + 0.5) / 4; bulb(g, (1 - a) * (1 - a) * w[0] + 2 * a * (1 - a) * w[2] + a * a * w[4], (1 - a) * (1 - a) * w[1] + 2 * a * (1 - a) * w[3] + a * a * w[5] + 3, i + n * 2, t * 2, 1); }
       });
     }
@@ -304,10 +313,9 @@
 
   function drift(W, H) {                             // snow lying along the bottom
     var c = canvas(W, 130), g = c.getContext('2d');
-    [[62, 26, 0.55, 0.4], [92, 16, 0.95, 2.6]].forEach(function (d) {
-      var x, f = g.createLinearGradient(0, d[0] - 26, 0, 130);
-      f.addColorStop(0, 'rgba(250, 251, 252, ' + d[2] + ')'); f.addColorStop(1, 'rgba(206, 220, 234, ' + d[2] + ')');
-      g.fillStyle = f; g.beginPath(); g.moveTo(0, 130);
+    [[34, 20, 'rgb(214, 229, 243)', 0.4], [54, 15, 'rgb(253, 253, 250)', 2.6]].forEach(function (d) {
+      var x;
+      g.fillStyle = d[2]; g.beginPath(); g.moveTo(0, 130);
       for (x = 0; x <= W; x += 8) g.lineTo(x, d[0] + d[1] * (0.6 * sin(x / 150 + d[3]) + 0.4 * sin(x / 67 + d[3] * 2)));
       g.lineTo(W, 130); g.fill();
     });
@@ -323,21 +331,21 @@
     });
     var tree = pine(), bank = drift(W, H), t = 0, snow = [], i, step = s.step, front = s.front, behind = s.behind;
     var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    for (i = 0; i < 84; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: i < 12 ? 3.4 + Math.random() * 2.2 : 1.2 + Math.random() * 2.2, s: Math.random() * TAU });
+    for (i = 0; i < 74; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: i < 12 ? 6 + Math.random() * 2.5 : 3 + Math.random() * 4, s: Math.random() * TAU, q: 0.72 + Math.random() * 0.28 });
 
     /* the first dozen fall between you and the glass, the rest behind you */
     function fall(g, from, to, alpha) {
       g.save(); g.fillStyle = '#fff';
-      for (i = from; i < to; i++) { g.globalAlpha = alpha * (i < 12 ? 0.7 : 0.85); round(g, snow[i].x + 14 * sin(t * 0.7 + snow[i].s), snow[i].y, snow[i].r, snow[i].r); }
+      for (i = from; i < to; i++) { g.globalAlpha = alpha; round(g, snow[i].x + 14 * sin(t * 0.7 + snow[i].s), snow[i].y, snow[i].r, snow[i].r * snow[i].q, snow[i].s + t * 0.3); }
       g.restore();
     }
     s.step = function (dt, face, tips) {
-      if (!calm) { t += dt; snow.forEach(function (f) { f.y += (16 + f.r * 13) * dt; if (f.y > H + 8) { f.y = -8; f.x = Math.random() * W; } }); }
+      if (!calm) { t += dt; snow.forEach(function (f) { f.y += (20 + f.r * 7) * dt; if (f.y > H + 8) { f.y = -8; f.x = Math.random() * W; } }); }
       step(dt, face, tips);
     };
     s.behind = function (g, alpha) {
       fall(g, 12, snow.length, alpha);
-      g.save(); g.globalAlpha = alpha; g.drawImage(tree, W - 262, H - 372, 220, 330); g.restore();
+      g.save(); g.globalAlpha = alpha; g.drawImage(tree, W - 262, H - 394, 220, 330); g.restore();
       behind(g, alpha);
     };
     s.front = function (g, alpha) {
@@ -346,8 +354,8 @@
       g.drawImage(bank, 0, H - 118);
       for (k = 0; k < n; k++) {                      // the string, in four swags
         x = -20 + k * span;
-        tufts(g, [[x, 34, x + span / 2, 92 + 5 * sin(t * 0.6 + k), x + span, 34]], 'rgba(48, 74, 66, 0.9)', 2);
-        for (i = 0; i < 4; i++) { u = (i + 0.5) / 4; y = 2 * u * (1 - u); bulb(g, x + span * u, 34 * (1 - y) + (92 + 5 * sin(t * 0.6 + k)) * y + 8, k * 4 + i, t, 1.9); }
+        tufts(g, [[x, 34, x + span / 2, 92 + 5 * sin(t * 0.6 + k), x + span, 34]], INK, 3);
+        for (i = 0; i < 4; i++) { u = (i + 0.5) / 4; y = 2 * u * (1 - u); bulb(g, x + span * u, 34 * (1 - y) + (92 + 5 * sin(t * 0.6 + k)) * y + 8, k * 4 + i, t, 2.3); }
       }
       g.restore();
       front(g, alpha);

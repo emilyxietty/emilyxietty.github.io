@@ -100,8 +100,8 @@
     '  float lit = 0.0;',
     '  for (int n = 0; n < 4; n++) lit += texture2D(pool, m + 0.05 * vec2(n < 2 ? -1.0 : 1.0, n == 0 || n == 2 ? -1.0 : 1.0)).a * 0.25;',
     '  lit = mix(0.6, smoothstep(0.0, 0.9, lit), known);',
-    '  vec3 dusk = face * mix(mix(vec3(0.5, 0.58, 0.63), vec3(0.59, 0.67, 0.82), snow), mix(vec3(0.97, 0.96, 0.93), vec3(1.02, 0.975, 0.92), snow), lit);',
-    '  dusk = mix(mix(vec3(0.24, 0.31, 0.33), vec3(0.42, 0.5, 0.63), snow), dusk, you);',
+    '  vec3 dusk = face * mix(mix(vec3(0.5, 0.58, 0.63), vec3(0.33, 0.53, 0.8), snow), mix(vec3(0.97, 0.96, 0.93), vec3(1.02, 0.985, 0.94), snow), lit);',
+    '  dusk = mix(mix(vec3(0.24, 0.31, 0.33), vec3(0.27, 0.46, 0.7), snow), dusk, you);',
     '  col = mix(col, mix(dusk * (1.0 - swim.a) + swim.rgb, dusk, me * you), night);',
 
     // light on the water, lightest where a face is

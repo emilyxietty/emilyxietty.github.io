@@ -154,10 +154,10 @@
   }
   var OLIVE = '150, 180, 78', PALE = '229, 235, 196';
   /* one lump of the body: its line, its colour, then `shade` inside it only */
-  function lump(g, draw, shade, fill, ink) {
+  function lump(g, draw, shade, fill, ink, line) {
     var p = new Path2D();
     draw(p);
-    g.strokeStyle = ink || INK; g.lineWidth = LINE * 2; g.lineJoin = 'round';
+    g.strokeStyle = ink || INK; g.lineWidth = (line || LINE) * 2; g.lineJoin = 'round';
     g.stroke(p);
     g.fillStyle = fill || SKIN;
     g.fill(p);
