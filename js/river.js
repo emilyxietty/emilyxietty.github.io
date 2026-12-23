@@ -70,10 +70,18 @@
     var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return n - Math.floor(n);
   }
+  // The washes ask for the same few thousand values millions of times over, so
+  // each is worked out once and kept.
+  var SPANX = 512, SPANY = 2048, known = new Float32Array(SPANX * SPANY);
+  function lattice(x, y) {
+    if (x < 0 || y < 0 || x >= SPANX || y >= SPANY) return hash(x, y);
+    var k = y * SPANX + x;
+    return known[k] || (known[k] = hash(x, y));
+  }
   function vnoise(x, y) {
     var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
     var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-    var a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    var a = lattice(xi, yi), b = lattice(xi + 1, yi), c = lattice(xi, yi + 1), d = lattice(xi + 1, yi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
   function fbm(x, y) {

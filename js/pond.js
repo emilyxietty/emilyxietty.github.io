@@ -79,10 +79,18 @@
     var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return n - Math.floor(n);
   }
+  // The washes ask for the same few thousand values millions of times over, so
+  // each is worked out once and kept.
+  var SPANX = 1024, SPANY = 1024, known = new Float32Array(SPANX * SPANY);
+  function lattice(x, y) {
+    if (x < 0 || y < 0 || x >= SPANX || y >= SPANY) return hash(x, y);
+    var k = y * SPANX + x;
+    return known[k] || (known[k] = hash(x, y));
+  }
   function vnoise(x, y) {
     var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
     var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-    var a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    var a = lattice(xi, yi), b = lattice(xi + 1, yi), c = lattice(xi, yi + 1), d = lattice(xi + 1, yi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
   function fbm(x, y) {
@@ -168,7 +176,7 @@
   function dress() {
     if (!wash) return;
     var cw = water.offsetWidth || W * 1.06, ch = water.offsetHeight || H * 1.06;   // the canvas is a little larger than the page
-    var px = Math.min(DPR, 1.5);
+    var px = Math.min(DPR, 1.5) * Ease.water;        // smaller where the computer is slow: see js/ease.js
     var pic = doc.createElement('canvas');
     pic.width = Math.round(cw * px); pic.height = Math.round(ch * px);
     var g = pic.getContext('2d');
@@ -350,6 +358,7 @@
       gl = water.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
     } catch (err) { gl = null; }
     if (!gl) return null;
+    Ease.soft(gl);
 
     function shader(type, src) {
       var sh = gl.createShader(type);
@@ -420,8 +429,9 @@
     // the page is always the same point on the water
     doc.documentElement.classList.add('pond-live');
 
-    water.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; });
-    water.addEventListener('webglcontextrestored', function () { ok = build(); if (ok) paintWater(); });
+    // (a computer short of memory may take the water away for a while: the page's own pale colour shows until it is back)
+    water.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; water.style.visibility = 'hidden'; });
+    water.addEventListener('webglcontextrestored', function () { ok = build(); if (ok) { water.style.visibility = ''; dress(); } });
 
     // a new picture, or a new size
     s.load = function (pic, cw, ch, px) {
@@ -514,22 +524,29 @@
 
   /* ─── sprites ──────────────────────────────────────────────────── */
 
-  var glyphs = {};
+  // (side by side on one sheet, which is quicker than going from picture to picture)
+  var glyphs = {}, sheet = null, SHEET = 256;
 
   // one character, pre-rendered, so a frame is all drawImage calls
   function glyph(ch, color, fs) {
     var key = ch + color + fs, g = glyphs[key];
     if (g) return g;
-    var size = Math.ceil(fs * 1.8), c = doc.createElement('canvas');
-    c.width = c.height = Math.ceil(size * DPR);
-    var x = c.getContext('2d');
-    x.scale(DPR, DPR);
+    var size = Math.ceil(fs * 1.8), n = Math.ceil(size * DPR), x;
+    if (!sheet || sheet.of !== glyphs || sheet.y + n > SHEET) {
+      sheet = { of: glyphs, c: doc.createElement('canvas'), x: 0, y: 0, high: 0 };
+      sheet.c.width = sheet.c.height = SHEET;
+    }
+    if (sheet.x + n > SHEET) { sheet.x = 0; sheet.y += sheet.high + 1; sheet.high = 0; }
+    x = sheet.c.getContext('2d');
+    x.setTransform(DPR, 0, 0, DPR, sheet.x, sheet.y);
     x.font = '400 ' + fs + 'px ' + FONT;
     x.textAlign = 'center';
     x.textBaseline = 'middle';
     x.fillStyle = color;
     x.fillText(ch, size / 2, size / 2);
-    return (glyphs[key] = { c: c, size: size, half: size / 2 });
+    g = glyphs[key] = { c: sheet.c, x: sheet.x, y: sheet.y, n: n, size: n / DPR, half: size / 2 };
+    sheet.x += n + 1; sheet.high = Math.max(sheet.high, n);
+    return g;
   }
 
   // a soft disc of light, for the slow shimmer on the water
@@ -780,7 +797,7 @@
           finCells.push({ k: n, al: s * f.len * L, pe: pe * L, turn: slope, a: (0.7 - 0.42 * s) * (i % 4 === 2 ? 0.5 : 1) });
         }
       }
-      return { x: f.x * L, y: bodyW(f.x) * 0.72 * L, a: f.a, swing: f.swing, loop: finLoop(f, L), now: [f.a, f.a] };
+      return { x: f.x * L, y: bodyW(f.x) * 0.72 * L, a: f.a, swing: f.swing, len: f.len * L, loop: finLoop(f, L), now: [f.a, f.a] };
     });
 
     return {
@@ -1207,13 +1224,13 @@
 
   // the washes: fins and tail thin enough to see the water through, the
   // body opaque, the markings trimmed to it and darker at their edges
-  Fish.prototype.paint = function () {
+  Fish.prototype.paint = function (bare) {
     var sh = this.shape, i, f, side, m;
     for (i = 0; i < sh.fins.length; i++) {            // where each fin is in its stroke
       f = sh.fins[i];
       for (side = 0; side < 2; side++) f.now[side] = f.a + f.swing * Math.sin(this.phase * 0.55 + i * 1.7 + side * 0.9);
     }
-    this.shadow();
+    if (!bare) this.shadow();
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
@@ -1257,35 +1274,132 @@
     ctx.restore();
   };
 
+  // The pen work of a koi is some four hundred characters, far too many to
+  // set one by one in every frame. So it is written once, on the flat fish, and
+  // that sheet is laid along the bent back in slices, joint to joint; each fin
+  // has a small sheet of its own, turned as it sculls.
+  function inked(cells, fs) {                         // each cell: u, v, turned by co, si, what, its colour, how strong
+    var q = DPR < 1.5 ? DPR * 1.5 : DPR, x0 = 0, x1 = 0, h = 0, c = doc.createElement('canvas'), x = c.getContext('2d');
+    cells.forEach(function (g) { x0 = Math.min(x0, g[0]); x1 = Math.max(x1, g[0]); h = Math.max(h, Math.abs(g[1])); });
+    x0 -= fs; x1 += fs; h += fs;
+    c.width = Math.ceil((x1 - x0) * q); c.height = Math.ceil(h * 2 * q);
+    x.font = '400 ' + fs + 'px ' + FONT;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    cells.forEach(function (g) {
+      x.setTransform(g[2] * q, g[3] * q, -g[3] * q, g[2] * q, (g[0] - x0) * q, (g[1] + h) * q);
+      x.globalAlpha = g[6];
+      x.fillStyle = g[5];
+      x.fillText(g[4], 0, 0);
+    });
+    return { c: c, q: q, x0: x0, x1: x1, h: h };
+  }
+
+  // a flat sheet laid along the back, `dx`, `dy` to one side of it, each slice
+  // reaching `over` the next by a hair so that no seam shows
+  Fish.prototype.lay = function (s, dx, dy, over) {
+    var P = this.P, T = this.T, N = this.N, seg = this.seg, i, k, a, b, d, tx, ty;
+    for (i = 0; i < N; i++) {
+      k = i * 2;
+      a = i === N - 1 ? s.x0 : -(i + 1) * seg - over;
+      b = i ? -i * seg : s.x1;
+      tx = T[k] + T[k + 2]; ty = T[k + 1] + T[k + 3]; d = Math.sqrt(tx * tx + ty * ty) || 1;
+      ctx.setTransform((P[k] - P[k + 2]) / seg * DPR, (P[k + 1] - P[k + 3]) / seg * DPR, -ty / d * DPR, tx / d * DPR, (P[k] + dx) * DPR, (P[k + 1] + dy) * DPR);
+      ctx.drawImage(s.c, (a - s.x0) * s.q, 0, (b - a) * s.q, s.c.height, a + i * seg, -s.h, b - a, s.c.height / s.q);
+    }
+  };
+
+  // For a computer that has to draw without a graphics card, which is slow
+  // above all at smooth shapes: the whole koi painted once, washes and all,
+  // held out straight, and then only laid along its back. Its fins keep still.
+  Fish.prototype.whole = function (shade) {
+    var sh = this.shape, L = this.L, s = sh.whole, i, m, c, g, was;
+    if (!s) {
+      m = 14; c = doc.createElement('canvas');
+      s = sh.whole = { c: c, q: Math.max(Math.min(window.devicePixelRatio || 1, 2), 1.5), x0: -L - m, x1: m, h: L * 0.32 };
+      c.width = Math.ceil((L + m * 2) * s.q); c.height = Math.ceil(s.h * 2 * s.q);
+      was = [ctx, DPR, this.P, this.T];
+      ctx = c.getContext('2d'); DPR = s.q;
+      this.P = new Float32Array(was[2].length); this.T = new Float32Array(was[3].length);
+      for (i = 0; i <= this.N; i++) { this.P[i * 2] = L + m - i * this.seg; this.P[i * 2 + 1] = s.h; this.T[i * 2] = 1; }
+      // (the body on a ground the colour of the water, so that it is not seen
+      // through, and where one slice lies over the next nothing shows)
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = 'rgb(207, 228, 222)';
+      this.trace(sh.body); ctx.fill();
+      this.paint(true); this.pen();
+      ctx = was[0]; DPR = was[1]; this.P = was[2]; this.T = was[3];
+      g = doc.createElement('canvas'); g.width = c.width; g.height = c.height;
+      sh.shade = { c: g, q: s.q, x0: s.x0, x1: s.x1, h: s.h };
+      g = g.getContext('2d');
+      for (i = 0; i < 6; i++) g.drawImage(c, 0, 0);   // solid all over, fins and all
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = 'rgb(52, 96, 104)';
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    if (shade) { this.lay(sh.shade, -0.04 * L, 0.055 * L, 1.6); return; }
+    ctx.globalAlpha = 1;
+    this.lay(s, 0, 0, 1.6);
+  };
+
+  // and all their shadows, put down solid on a small sheet that is laid over the
+  // pond's floor once, thinly. Being small, it is soft at the edges too.
+  var dusk = null;
+  function shadows() {
+    var was = [ctx, DPR], i;
+    dusk = dusk || doc.createElement('canvas');
+    ctx = dusk.getContext('2d'); DPR = 0.4;
+    i = Math.ceil(W * DPR); if (dusk.width !== i) dusk.width = i;
+    i = Math.ceil(H * DPR); if (dusk.height !== i) dusk.height = i;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, dusk.width, dusk.height);
+    ctx.globalAlpha = 1;
+    for (i = 0; i < koi.length; i++) koi[i].whole(true);
+    i = DPR; ctx = was[0]; DPR = was[1];
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 0.17;
+    ctx.drawImage(dusk, 0, 0, dusk.width / i, dusk.height / i);
+  }
+
+  Fish.prototype.pen = function () {
+    var sh = this.shape, i, m, f, p, side, co, si, up, s;
+    if (!sh.sheet) {                                  // the nose is at 0 and points right, as a character does
+      sh.sheet = inked(sh.cells.map(function (g) { return [-g.x, g.y, g.rc, g.rs, g.ch, g.color, g.a]; }), sh.fs);
+      sh.fins.forEach(function (f, n) {
+        f.sheet = inked(sh.finCells.filter(function (g) { return g.k === n; }).map(function (g) {
+          return [-g.al, g.pe, Math.cos(g.turn), -Math.sin(g.turn), '-', sh.fin, g.a];
+        }), sh.fs);
+      });
+    }
+    ctx.globalAlpha = 1;
+    this.lay(sh.sheet, 0, 0, 0.4);
+    for (i = 0; i < sh.fins.length; i++) {
+      f = sh.fins[i]; s = f.sheet; m = f.len * 0.5;
+      for (side = 0; side < 2; side++) {
+        up = side ? 1 : -1;
+        co = Math.cos(f.now[side]); si = Math.sin(f.now[side]);
+        p = this.placeX(f.x + m * co, up * (f.y + m * si));       // by its middle
+        si *= up;
+        ctx.setTransform((p.c * co + p.s * si) * DPR, (p.s * co - p.c * si) * DPR,
+                         (p.c * si * up - p.s * co * up) * DPR, (p.s * si * up + p.c * co * up) * DPR, p.x * DPR, p.y * DPR);
+        ctx.drawImage(s.c, s.x0 + m, -s.h, s.c.width / s.q, s.c.height / s.q);
+      }
+    }
+  };
+
   Fish.prototype.draw = function () {
-    var sh = this.shape, i, g, p, b, f, side, co, si, rc, rs, turn;
+    var sh = this.shape, i, g, p, b, co, si;
 
-    if (sh.body) this.paint();
+    if (sh.body && Ease.rest) { this.whole(); return; }
+    if (sh.body) { this.paint(); this.pen(); return; }
 
-    for (i = 0; i < sh.cells.length; i++) {
+    for (i = 0; i < sh.cells.length; i++) {           // a minnow is only a few characters
       g = sh.cells[i]; p = this.place(g.i, g.f, g.y);
       b = g.sprite || (g.sprite = glyph(g.ch, g.color, sh.fs));
-      co = (p.c * g.rc - p.s * g.rs) * DPR; si = (p.s * g.rc + p.c * g.rs) * DPR;
+      co = p.c * DPR; si = p.s * DPR;
       ctx.setTransform(co, si, -si, co, p.x * DPR, p.y * DPR);
       ctx.globalAlpha = g.a;
-      ctx.drawImage(b.c, -b.half, -b.half, b.size, b.size);
-    }
-
-    if (sh.finCells) {
-      b = glyph('-', sh.fin, sh.fs);
-      for (side = 0; side < 2; side++) {
-        for (i = 0; i < sh.finCells.length; i++) {
-          g = sh.finCells[i]; f = sh.fins[g.k];
-          if (!i || sh.finCells[i - 1].k !== g.k) { rc = Math.cos(f.now[side]); rs = Math.sin(f.now[side]); }
-          p = this.placeX(f.x + g.al * rc - g.pe * rs, (side ? 1 : -1) * (f.y + g.al * rs + g.pe * rc));
-          turn = (side ? -1 : 1) * (f.now[side] + g.turn);
-          co = Math.cos(turn); si = Math.sin(turn);
-          turn = (p.c * co - p.s * si) * DPR; si = (p.s * co + p.c * si) * DPR;
-          ctx.setTransform(turn, si, -si, turn, p.x * DPR, p.y * DPR);
-          ctx.globalAlpha = g.a;
-          ctx.drawImage(b.c, -b.half, -b.half, b.size, b.size);
-        }
-      }
+      ctx.drawImage(b.c, b.x, b.y, b.n, b.n, -b.half, -b.half, b.size, b.size);
     }
   };
 
@@ -1539,9 +1653,10 @@
     this.wear();
   }
 
+  // (it is painted when it is first drawn: by then its typeface is here)
   Pad.prototype.wear = function () {
     this.R = this.link ? padRadius(this.label) : padRadius('lilies') * 0.62;
-    this.shape = buildPad(this.R, this.label, this.seed, this.bloom);
+    this.shape = null;
     if (this.link) this.link.style.width = this.link.style.height = Math.round(this.R * 2) + 'px';
   };
 
@@ -1593,7 +1708,7 @@
   // its shadow on the floor of the pond, further off than a koi's since the
   // pad floats on top
   Pad.prototype.shade = function () {
-    var sh = this.shape, co = Math.cos(this.a) * DPR, si = Math.sin(this.a) * DPR;
+    var sh = this.shape || (this.shape = buildPad(this.R, this.label, this.seed, this.bloom)), co = Math.cos(this.a) * DPR, si = Math.sin(this.a) * DPR;
     ctx.setTransform(co, si, -si, co, (this.x - reach * 0.05) * DPR, (this.y + reach * 0.07) * DPR);
     ctx.globalAlpha = 0.17;
     ctx.drawImage(sh.shade, -sh.shadeHalf, -sh.shadeHalf, sh.shadeHalf * 2, sh.shadeHalf * 2);
@@ -1640,7 +1755,7 @@
   var koi = [], minnows = [], pads = [], ripples = [];
   var ptr = { x: -999, y: -999, sx: -999, sy: -999, on: false, t: -99, run: 0, v: 0, at: 0 };
   var shown = false, typeReady = !(doc.fonts && doc.fonts.load), hand = false, drops = [], DROPS = 10, wet = new Float32Array(DROPS * 4), drag = new Float32Array(4), tide = 0;
-  var leaving = null, clock = 0, last = 0;
+  var leaving = null, clock = 0, last = 0, turn = false;
 
   // The lap the koi swim: an ellipse set in from the edges. Seen from above
   // it runs clockwise, so a koi crossing the top of the page swims to the
@@ -1978,7 +2093,11 @@
 
   function frame(now) {
     var t = now / 1000, dt = Math.min(0.05, t - last || 0.016), i;
-    last = t; clock += dt;
+    window.requestAnimationFrame(frame);
+    last = t;
+    if (!typeReady) return;                          // nothing is shown before then
+    clock += dt; turn = !turn;
+    Ease.tick(t);
 
     for (i = 0; i < minnows.length; i++) minnows[i].step(clock, dt);
     for (i = 0; i < koi.length; i++) koi[i].step(clock, dt);
@@ -1986,16 +2105,16 @@
     for (i = 0; i < pads.length; i++) pads[i].step(clock, dt);
 
     ptr.v *= Math.pow(0.02, dt);
-    if (surface) {
+    if (surface) tide = Math.min(tide + dt, 0.05);
+    if (surface && !(Ease.rest && turn)) {
       // the waves move on at a steady sixty steps a second, whatever the screen's rate
-      tide = Math.min(tide + dt, 0.05);
       while (tide >= 1 / 60) { tide -= 1 / 60; stir(); }
       surface.draw(clock * (calm ? 0.35 : 1));
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawLight();
+    if (Ease.rest) shadows(); else drawLight();
     for (i = 0; i < minnows.length; i++) minnows[i].draw();
     for (i = 0; i < koi.length; i++) koi[i].draw();
     drawFood(dt);
@@ -2011,8 +2130,6 @@
     // a hand over a koi, since it can be stroked
     i = ptr.on && ptr.open && !leaving && !!overKoi(ptr.x, ptr.y);
     if (i !== hand) { hand = i; doc.body.style.cursor = hand ? 'pointer' : ''; }
-
-    window.requestAnimationFrame(frame);
   }
 
   /* ─── touch and cursor ─────────────────────────────────────────── */
@@ -2118,6 +2235,7 @@
   doc.documentElement.classList.add('pond-on');
   paintGrain();
   resize();
+  Ease.on(dress);
 
   var pending = 0;
   window.addEventListener('resize', function () {
@@ -2131,6 +2249,7 @@
       glyphs = {};
       everyKoi.concat(minnows).forEach(function (f) {
         f.shape.cells.forEach(function (g) { g.sprite = null; });
+        f.shape.sheet = f.shape.whole = null;
       });
       everyPad.forEach(function (p) { p.wear(); });
       dress();                                       // and write the name again in its own face

@@ -178,7 +178,7 @@
 
   /* ─── the camera, and finding hands in it ──────────────────────── */
 
-  var camera = { state: 'off', video: null, stream: null, finder: null, face: null, last: -1, turn: 0 };
+  var camera = { state: 'off', video: null, stream: null, finder: null, face: null, last: -1, next: 0, turn: 0 };
 
   function openCamera() {
     var turn = ++camera.turn, md = win.navigator.mediaDevices;
@@ -482,11 +482,15 @@
   }
 
   function look(t) {
-    var v = camera.video, r, seen, z, k, ox, oy;
-    if (camera.state !== 'on' || !v || v.readyState < 2 || v.currentTime === camera.last) return;
+    var v = camera.video, r, seen, z, k, ox, oy, began;
+    if (camera.state !== 'on' || !v || v.readyState < 2 || v.currentTime === camera.last || t < camera.next) return;
     camera.last = v.currentTime;
+    began = win.performance.now();
     watchHead(t, v);
     try { r = camera.finder.detectForVideo(v, win.performance.now()); } catch (e) { return; }
+    /* a slow computer spends half its time looking, not all of it */
+    began = (win.performance.now() - began) / 1000;
+    camera.next = began > 0.01 ? t + Math.min(2 * began, 0.12) : 0;
     if (!camera.ready) { camera.ready = true; frameBox.classList.add('is-ready'); }               // the first look is a slow one: only now do hands play
     z = P.size();
     /* the picture covers the page, mirrored, and a little larger than it, so
@@ -1514,7 +1518,8 @@
     drawEdges(shown);
     touch(t, dt);
     drawDrops(t);
-    if (pool) {
+    if (pool && !pool.ready()) { pool.canvas.style.display = 'none'; P.covered = false; }     // taken away for a while: the piano's water will do
+    else if (pool) {
       pool.canvas.style.display = '';
       pool.canvas.style.opacity = smooth(shown);
       pool.draw(t % 3600, dt);

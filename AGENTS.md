@@ -31,6 +31,14 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
   koi come over and circle a cursor that rests or moves gently, and bolt
   from a fast sweep or a click), and plays the wash-out transition on
   click. `css/pond.css` only places the layers and sets the type.
+- `js/ease.js` — keeps the pond and the music page light on slow computers.
+  It times the frames, and when they come too slowly the water is drawn on a
+  smaller canvas and stretched (`Ease.water`); with no graphics card at all it
+  goes straight to the lightest (`Ease.rest`), where the pond also draws each
+  koi from one painted sheet (`whole`). Load it before `pond.js` or
+  `piano-art.js`. A koi's pen work is about 440 characters: it is written once
+  on a flat sheet (`inked`) and laid along the bent back in slices (`lay`), so
+  do not go back to setting them one by one each frame.
 - `pages/home.html` — a redirect to `index.html` (the old Netflix-style
   home lived here). There is no about page any more; it was removed.
 - `js/topbar.js` — now only used by the unlinked `pages/play.html`: wraps `.navbar` in a top bar with the

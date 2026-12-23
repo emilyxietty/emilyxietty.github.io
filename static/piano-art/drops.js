@@ -187,6 +187,7 @@
     var at = new Float32Array(MOST * 4), tints = new Float32Array(MOST * 3), blooms = new Float32Array(BLOOMS * 4);
     try { gl = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
     if (!gl) return null;
+    window.Ease.soft(gl);
 
     function program(src, names) {
       var p = gl.createProgram(), good = true, u = {};
@@ -230,6 +231,13 @@
     if (!ok) return null;
     c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; });
     c.addEventListener('webglcontextrestored', function () { ok = build(); W = 0; });
+    window.Ease.on(function () { if (W) sharpen(); });
+
+    /* smaller where the computer is slow: see js/ease.js */
+    function sharpen() {
+      px = Math.min(window.devicePixelRatio || 1, 1.5) * window.Ease.water;
+      c.width = Math.round(W * px); c.height = Math.round(H * px);
+    }
 
     function fit() {
       var z = P.size();
@@ -237,8 +245,7 @@
       W = z.W; H = z.H;
       wide = P.clamp(W / 1000, 0.45, 1.15);           // how far colour spreads: less on a small page, or it all runs together
       self.scale = Math.min(1, 1600 / W);
-      px = Math.min(window.devicePixelRatio || 1, 1.5);
-      c.width = Math.round(W * px); c.height = Math.round(H * px);
+      sharpen();
       under.width = Math.ceil(W * self.scale); under.height = Math.ceil(H * self.scale);
       gw = Math.ceil(W / CELL); gh = Math.ceil(H / CELL);
       wave.concat(dye).forEach(function (o) {

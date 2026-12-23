@@ -233,7 +233,7 @@
     } catch (e) { facer = null; faces = []; }
   }
   function findYou() {
-    var g, m, v, w, h, i, k;
+    var g, m, v, w, h, i, k, to, d;
     try {
       self.segmentForVideo(video, performance.now(), function (found) {
         m = found.confidenceMasks && found.confidenceMasks[0];
@@ -244,11 +244,14 @@
           you.mask.width = w; you.mask.height = h;
           you.img = new ImageData(w, h);
         }
-        for (i = 0; i < v.length; i++) {
-          k = clamp((v[i] - 0.3) / 0.45, 0, 1);
-          you.level[i] += (k - you.level[i]) * 0.65;
-          you.img.data[i * 4 + 3] = 255 * you.level[i];
+        to = you.level; d = you.img.data;              // by name, since this is done for every pixel
+        for (i = 0, h *= w; i < h; i++) {
+          k = (v[i] - 0.3) / 0.45;
+          k = k < 0 ? 0 : k > 1 ? 1 : k;
+          to[i] += (k - to[i]) * 0.65;
+          d[i * 4 + 3] = 255 * to[i];
         }
+        h = m.height;
         g = you.mask.getContext('2d');
         g.putImageData(you.img, 0, 0);
         addHands(g, w, h);
@@ -360,7 +363,7 @@
      `gap` is thumb to finger against the size of the hand (the same measure
      cupidbity/spiderlily uses), so it reads the same near the camera or far. */
   var SHUT = 0.32, OPEN = 1.35;
-  var hands = [], finder = null, seenAt = -1, nextLook = 0, hover = null;
+  var hands = [], finder = null, seenAt = -1, nextLook = 0, toil = 0, hover = null;
 
   function readHand(lm) {
     var r = crop();
@@ -412,9 +415,12 @@
 
   function look(now) {
     if (!finder || !stream || video.readyState < 2 || video.currentTime === seenAt || now < nextLook) return;
-    var began = clock(), found;
-    beat++;                                          // hands every other time, so no one frame has too much to do
-    if (self && beat % 2) { if (facer && beat % 6 === 1) findFaces(); else findYou(); }
+    var began = clock(), found, turns;
+    /* hands every other time, so no one frame has too much to do; on a slow computer
+       two times in three, since fingers matter more than the outline */
+    beat++;
+    turns = toil > 0.01 ? 3 : 2;
+    if (self && beat % turns === 1) { if (facer && beat % (turns * 3) === 1) findFaces(); else findYou(); }
     else {
       try { found = finder.detectForVideo(video, performance.now()).landmarks || []; }
       catch (e) { finder = null; hands = []; tell(MOUSE); return; }
@@ -422,7 +428,9 @@
       look.last = now;
     }
     seenAt = video.currentTime;
-    nextLook = now + (clock() - began);              // a slow computer spends half its time looking, not all of it
+    began = clock() - began;
+    toil += (Math.min(began, 0.1) - toil) * 0.15;
+    nextLook = now + began * (toil > 0.01 ? 2 : 1);  // a slow computer spends a third of its time looking, not all of it
   }
 
   /* the goldfish or the smiski at a point, if there is one */

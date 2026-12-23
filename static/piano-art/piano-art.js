@@ -1474,6 +1474,7 @@
     var still = win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
     try { gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
     if (!gl) return false;
+    win.Ease.soft(gl);
     function shader(type, src) {
       var s = gl.createShader(type);
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -1507,21 +1508,24 @@
     canvas.parentNode.insertBefore(c, canvas.nextSibling);
 
     var ok = true;
-    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; });
-    c.addEventListener('webglcontextrestored', function () { ok = build(); size(); });
+    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ok = false; c.style.visibility = 'hidden'; });
+    c.addEventListener('webglcontextrestored', function () { ok = build(); c.style.visibility = ''; size(); });
+    win.Ease.on(function () { size(); });
 
     function size() {
       var w = win.innerWidth, h = win.innerHeight;
       if (!w || !h || !ok) return;
-      px = Math.min(win.devicePixelRatio || 1, 1.5);
+      px = Math.min(win.devicePixelRatio || 1, 1.5) * win.Ease.water;     // smaller where the computer is slow: see js/ease.js
       c.width = Math.round(w * px); c.height = Math.round(h * px);
       gl.viewport(0, 0, c.width, c.height);
       gl.uniform3f(U.res, w, c.height / px, px);
     }
-    var rings = new Float32Array(48);
+    var rings = new Float32Array(48), turn = false;
     function paint() {
       var n = 0, i, m, age, t = now();
-      if (ok && !pond.covered) {
+      win.Ease.tick(t);
+      turn = !turn;
+      if (ok && !pond.covered && !(win.Ease.rest && turn)) {
         /* the newest notes each send out a wave that widens and dies in three seconds */
         for (i = marks.length - 1; i >= 0 && n < 12 && !still; i--) {
           m = marks[i]; age = t - m.born;
@@ -1630,7 +1634,7 @@
   function frame() {
     var t = now(), dt = clamp(t - lastT, 0, 0.05), i, m, alive = [];
     lastT = t;
-    clear();
+    if (!pond.covered) clear();                  // under the hands' water it is not seen
     /* the ocarina's lily pads come up onto the water, and sink away when it is put down */
     scene = clamp(scene + (mode === 'ocarina' ? dt : -dt) / 1.4, 0, 1);
     if (aired) {
