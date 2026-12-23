@@ -303,6 +303,11 @@ body {
 
 .key-black.is-down::before { background-color: rgba(var(--pig), 0.85); }
 
+.key-bright.is-down .key-cap,
+.key-bright.is-down .key-name { color: var(--ink); opacity: 0.85; }
+
+.is-ocarina .key-bright.is-down .key-name { color: inherit; opacity: 0.75; }
+
 /* below the keys: what they sound, and which octave they are playing */
 .keys-bar {
     position: fixed;

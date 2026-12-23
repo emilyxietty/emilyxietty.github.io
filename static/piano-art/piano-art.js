@@ -50,22 +50,23 @@
   var PALE = '244,241,234';
   var TAU = Math.PI * 2;
 
-  /* one pigment per note name, the same in every octave. a sharp takes its
-     note's colour, a little deeper */
+  /* one pigment per note name, the same in every octave */
   var NOTE_PIG = {
     c: [238, 196, 66],     // yellow
+    'c#': [255, 212, 38],  // vibrant yellow
     d: [112, 170, 220],    // light blue
+    'd#': [0, 204, 232],   // vibrant cyan
     e: [236, 142, 172],    // pink
     f: [216, 66, 58],      // red
+    'f#': [246, 25, 31],   // vibrant red
     g: [92, 152, 90],      // green
+    'g#': [116, 10, 21],   // dark red, deeper than a
     a: [140, 38, 50],      // dark red
+    'a#': [16, 36, 116],   // dark blue
     b: [38, 60, 124]       // dark blue
   };
   var NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
-  var PIGMENTS = NAMES.map(function (n) {
-    var c = NOTE_PIG[n.charAt(0)], k = n.length > 1 ? 0.8 : 1;
-    return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
-  });
+  var PIGMENTS = NAMES.map(function (n) { return NOTE_PIG[n]; });
   /* dark washes get their note name in pale ink so it can still be read */
   var DARK = PIGMENTS.map(function (c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] < 95; });
 
@@ -617,9 +618,13 @@
       g.closePath();
     }
 
+    /* bare paper under it, and it is laid on top: soaked in, the water greens the yellow and dulls the red */
+    leaf(0.97, 0);
+    g.fillStyle = 'rgba(253,250,243,0.95)';
+    g.fill();
     for (i = 0; i < 9; i++) {
       leaf(rnd(0.9, 1), 0.018);
-      g.fillStyle = rgba(col, 0.055);
+      g.fillStyle = rgba(col, 0.17);
       g.fill();
     }
     leaf(0.98, 0);
@@ -1331,7 +1336,7 @@
       a = fade(t, m.life, 0.5, 0.55);
       open = easeOut(t / 2.4);
       s = m.k * PAD * (0.5 + 0.5 * open);
-      stamp(m, m.b, m.x, m.y, s, s, m.rot + m.spin * 0.6 * open, 0.82 * a);
+      stamp(m, m.b, m.x, m.y, s, s, m.rot + m.spin * 0.6 * open, 0.9 * a, true);
       if (m.lily) {
         /* the lily sits toward the rim and opens a moment after the pad */
         tt = t - 0.7;
@@ -2243,6 +2248,7 @@
       if (!def.white) el.style.left = (def.col + 0.5) / whiteKeys.length * 100 + '%';   // on the join after its white key
       /* its note's own colour, which pools at the foot of the key and floods it when it is played */
       el.style.setProperty('--pig', PIGMENTS[def.semi % 12].join(', '));
+      if (!def.white && !DARK[def.semi % 12]) el.className += ' key-bright';   // pale letters would be lost on it once it floods
       /* the white keys speckle finely; the dark ones only cloud, as a heavy wash does */
       el.style.setProperty('--wash', 'url(#key-wash-' + (def.white ? all.length % 3 : 3 + all.length % 2) + ')');
       el.style.setProperty('--lean', (rnd(-0.5, 0.5)).toFixed(2) + 'deg');

@@ -158,7 +158,7 @@
     '  vec3 pure = k.rgb / max(k.a, 0.001);',
     '  float much = 0.7 * (1.0 - exp(-k.a * 1.7 * grainy));',
     '  col *= exp(-pure * much * (1.0 + 0.45 * smoothstep(0.03, 0.3, length(rim))));',
-    '  col = mix(col, exp(-pure), 0.2 * much);',
+    '  col = mix(col, exp(-pure), 0.4 * much);',      // partly its own colour, or the water greens a yellow
 
     /* light: the net on the floor, gathered under each crest and thinned under each trough, and the sky on the slopes */
     '  float ruffle = 0.4 + 0.6 * smoothstep(-0.25, 0.3, noise(p / 380.0 + vec2(t * 0.04, 3.7)));',
