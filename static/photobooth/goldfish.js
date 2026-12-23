@@ -15,8 +15,9 @@
  * Goldfish.draw(g, fish) paints one on a 2D canvas. Goldfish.open(W, H) is a
  * tankful of them, though it starts with one: each swims at a depth `d`, 0 at
  * the back and 1 against the glass, which says how large and how dim it is;
- * those under a half are behind the person. One that swims out of the picture
- * comes back in at another depth.
+ * those under a half are behind the person. They stay in the picture: one that
+ * comes to the side turns round, and swims back at another depth. Now and then
+ * that is behind the person, but only for the one crossing (`turn`).
  */
 (function (win) {
   var doc = document, TAU = Math.PI * 2, BONES = 28, REACH = 2;
@@ -374,12 +375,12 @@
   function open(W, H) {
     if (!works()) return null;
     var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    var MOST = 9, all = [], count = 0, s = {}, depths = [0.36, 0.72, 0.24, 0.9, 0.42, 0.62], next = 0;
+    var MOST = 9, all = [], count = 0, s = {}, crowd = 1;
 
-    function near(d) { return 74 + 58 * d + 150 * d * d + 70 * Math.pow(d, 6); }        // how long one is at a depth
+    function near(d) { return 150 + 60 * d + 130 * d * d + 60 * Math.pow(d, 6); }       // how long one is at a depth
     function fish(x, y, d, dir, tone) {
-      return { gold: true, x: x, y: y, d: d, dir: dir, yaw: dir > 0 ? Math.PI : 0, to: dir > 0 ? Math.PI : 0, tone: tone, big: rnd(0.88, 1.14), size: 1, seed: rnd(0, 9),
-               pitch: 0, bend: 0, phase: rnd(0, TAU), beat: rnd(0, TAU), pace: 1, goal: y, rest: rnd(2, 6), wait: 0, dart: 0, held: false, going: 0, gone: false, age: 9 };
+      return { gold: true, x: x, y: y, d: d, deep: d, dir: dir, yaw: dir > 0 ? Math.PI : 0, to: dir > 0 ? Math.PI : 0, tone: tone, big: 1, own: 1, size: 1, seed: rnd(0, 9),
+               pitch: 0, bend: 0, phase: rnd(0, TAU), beat: rnd(0, TAU), pace: 1, goal: y, rest: rnd(2, 6), shy: 0, dart: 0, held: false, going: 0, gone: false, age: 9 };
     }
     s.home = function () {                           // there is always one
       var n = all.filter(function (o) { return !o.going; }).length;
@@ -394,78 +395,98 @@
       all.push(o);
       return o;
     };
-    function length(o) { return o.held && o.age < 60 && o.mine ? 30 + 230 * o.size : near(o.d) * o.big; }
+    function length(o) { return o.held && o.age < 60 && o.mine ? 40 + 340 * o.size : near(o.d) * o.big * crowd; }
     s.letGo = function (o) {
-      o.big = clamp(length(o) / near(o.d), 0.4, 1.5); o.held = o.mine = false; o.age = 0; o.dart = 1; o.goal = o.y;
+      o.big = length(o) / near(o.d) / crowd; o.own = clamp(o.big, 0.65, 1.4);     // a very small one grows a little
+      o.held = o.mine = false; o.age = 0; o.goal = o.y;
+      if (room(o) < length(o) * 2) { o.dir = o.x < W / 2 ? 1 : -1; o.to = o.dir > 0 ? Math.PI : 0; o.dart = 0.3; } else o.dart = 1;
       var loose = all.filter(function (t) { return !t.held && !t.going; });
       if (loose.length > MOST) loose[0].going = 0.001;
     };
-    s.lift = function (o) { o.d = Math.max(o.d, 0.6); };        // to the front, whichever it was
+    s.lift = function (o) { o.d = o.deep = Math.max(o.d, 0.6); };        // to the front, whichever it was
     s.clear = function () { all.forEach(function (o) { if (!o.held && !o.going) o.going = 0.001; }); };
     s.find = function (x, y) {
       return all.filter(function (o) {
         var L = length(o);
-        return !o.held && !o.going && Math.abs(x - o.x) < L * 0.5 + 10 && Math.abs(y - o.y) < L * 0.26 + 12;
+        return !o.held && !o.going && Math.abs(x - o.x) < L * 0.5 + 10 && Math.abs(y - o.y) < L * 0.17 + 10;       // its body, not its fins: a click takes it away
       }).sort(function (a, b) { return b.d - a.d; })[0] || null;
     };
 
-    function come(o, dir) {                          // in from the side, at another depth
-      o.d = depths[next++ % depths.length]; o.side = 0; o.dir = dir; o.yaw = o.to = dir > 0 ? Math.PI : 0;
-      o.x = dir > 0 ? -length(o) * 1.1 : W + length(o) * 1.1;
-      o.y = o.goal = rnd(0.14, 0.8) * H; o.pitch = 0; o.bend = 0; o.rest = rnd(4, 9);
-    }
+    function room(o) { return o.dir > 0 ? W - o.x : o.x; }      // from here to the side it is making for
     function about(o) {                              // turns round, by way of you
       o.dir = -o.dir; o.to = o.dir > 0 ? Math.PI : 0; o.rest = rnd(4, 9);
     }
+    function turn(o) {                               // at the side: back again, nearer or further off
+      var there = all.filter(function (t) { return !t.going && t.deep < 0.5; }).length;
+      o.deep = o.deep > 0.5 && there < Math.max(1, Math.floor(all.length / 3)) && Math.random() < (all.length < 3 ? 0.15 : 0.3) ? rnd(0.28, 0.42) : rnd(0.58, 0.86);
+      if (o.side) {                                  // and round the other side of a face, if there are more on this one
+        there = 0;
+        all.forEach(function (t) { if (t !== o && t.d > 0.5) there += (t.side || 0) * o.side; });
+        if (there > 0 || there === 0 && Math.random() < 0.3) o.swap = true;
+      }
+      about(o);
+    }
 
     function swim(o, dt, face, tips) {
-      var L = length(o), v, lure = null, want, was = o.yaw, reach, d, a;
-      if (o.wait > 0) { o.wait -= dt; if (o.wait <= 0) come(o, o.x > W / 2 ? -1 : 1); return; }
-      tips.forEach(function (p) { if (o.d > 0.2 && (o.seed < 4 || all.length < 3) && (!lure || Math.hypot(p.x - o.x, p.y - o.y) < Math.hypot(lure.x - o.x, lure.y - o.y))) lure = p; });
+      var L = length(o), v, lure = null, want, was = o.yaw, reach, d, a, front = o.deep > 0.5, low, give = 1;
+      o.d += (o.deep - o.d) * (1 - Math.exp(-dt / 0.8));
+      o.big += (o.own - o.big) * (1 - Math.exp(-dt / 0.8));
+      tips.forEach(function (p) { if (front && (o.seed < 4 || all.length < 3) && (!lure || Math.hypot(p.x - o.x, p.y - o.y) < Math.hypot(lure.x - o.x, lure.y - o.y))) lure = p; });
 
-      o.rest -= dt;
+      o.rest -= dt; o.shy -= dt;
       if (o.rest < 0) {
         o.rest = rnd(2.5, 7);
-        o.goal = clamp(o.y + rnd(-0.45, 0.45) * H, H * 0.1, H * 0.86); o.pace = rnd(0.7, 1.35);
-        if (Math.random() < 0.25 && o.x > W * 0.2 && o.x < W * 0.8 && o.d < 0.9) about(o);
+        o.goal = clamp(o.y + rnd(-0.45, 0.45) * H, H * 0.14, H * 0.84); o.pace = rnd(0.7, 1.35);
+        if (front && Math.random() < 0.25 && o.x > W * 0.3 && o.x < W * 0.7) about(o);      // not behind you, where it would be out of sight for long
       }
       want = o.goal;
       if (lure) {                                    // some come to see what it is, and nose about it
         want = lure.y + 0.24 * L * Math.sin(o.age * 0.9 + o.seed);
         if ((lure.x - o.x) * o.dir < -L * 0.95 && Math.abs(o.yaw - o.to) < 0.2) about(o);
       }
+      low = L * 0.34;                                // no nearer the top or the bottom than this, or its fins are cut off
+      if (room(o) < Math.min(L * 0.9, W * 0.36) && Math.abs(o.yaw - o.to) < 0.2) turn(o);
       all.forEach(function (t) {                     // and none of them through each other
-        if (t === o || t.wait > 0 || Math.abs(t.d - o.d) > 0.4) return;
+        if (t === o || Math.abs(t.d - o.d) > 0.4) return;
         d = (L + length(t)) * 0.45;
-        if (Math.abs(t.x - o.x) < (L + length(t)) * 0.75 && Math.abs(t.y - o.y) < d) want += (o.y - t.y || o.seed - t.seed) < 0 ? -d : d;
+        if (Math.abs(t.x - o.x) > (L + length(t)) * 0.9 || Math.abs(t.y - o.y) > d * 1.1) return;
+        if (t.dir === o.dir) give *= ((t.x - o.x) * o.dir || o.seed - t.seed) > 0 ? 0.6 : 1.2;      // the one behind lets the other go on
+        else if ((t.x - o.x) * o.dir > 0 && o.shy < 0 && t.shy < 2.5 && room(o) < room(t) && Math.abs(o.yaw - o.to) < 0.2) { about(o); o.shy = 3; }       // and of two that meet, one turns back
+        a = (o.y - t.y || o.seed - t.seed) < 0 ? -1 : 1;
+        if (t.y + a * d > H - low || t.y + a * d < low) a = -a;          // no room on that side
+        want = a < 0 ? Math.min(want, t.y - d) : Math.max(want, t.y + d);
       });
-      want = clamp(want, L * 0.2, H - L * 0.2);
       /* those in front keep off a face, all the way to the ends of their fins:
          they see it coming, and go over or under */
       if (face && o.d >= 0.5) {
-        reach = face.r * 1.05 + L * 0.52;
+        reach = face.r * 1.05 + L * 0.45;
         a = (face.x - o.x) * o.dir;                  // how far ahead it is
         if (a > L * 2.4 + face.r || a < -L * 1.5 - face.r) o.side = 0;
         else {                                       // and having chosen, it keeps to its side
-          if (!o.side) o.side = o.y < face.y && face.y - reach > -L * 0.05 ? -1 : 1;
+          v = face.y - reach >= low; d = face.y + reach <= H - low;                          // is there room over it, and under
+          if (o.swap) { if (o.side < 0 ? d : v) o.side = -o.side; o.swap = false; }
+          if (!o.side) o.side = v === d ? (o.y < face.y ? -1 : 1) : v ? -1 : 1;
           want = o.side < 0 ? Math.min(want, face.y - reach) : Math.max(want, face.y + reach);
           if (a < L * 0.9 + face.r && (o.y - face.y) * o.side < reach) o.y += o.side * L * 0.6 * dt;
         }
       }
 
+      want = clamp(want, low, H - low);
       a = clamp((o.y - want) / L, -0.6, 0.6);
       o.pitch += (a - o.pitch) * (1 - Math.exp(-dt / 0.55));
       o.yaw += clamp(o.to - o.yaw, -2.5 * dt, 2.5 * dt);
       o.bend += ((o.yaw - was) / Math.max(dt, 0.001) * 0.42 - o.bend) * (1 - Math.exp(-dt / 0.2));
       o.dart *= Math.exp(-dt / 0.7);
-      v = L * (0.34 * o.pace * (0.8 + 0.2 * Math.sin(o.age * 1.3 + o.seed)) + 1.7 * o.dart) * (calm ? 0.45 : 1) * (lure ? 0.75 : 1);
+      v = L * (0.34 * o.pace * (0.8 + 0.2 * Math.sin(o.age * 1.3 + o.seed)) + 1.7 * o.dart) * (calm ? 0.45 : 1) * (lure ? 0.75 : front ? 1 : 1.5) * clamp(give, 0.4, 1.4);
+      if (-Math.cos(o.yaw) * (o.x < W / 2 ? -1 : 1) > 0) v *= clamp(Math.min(o.x, W - o.x) / (L * 0.8), 0.12, 1);      // it slows for the glass
       o.x -= Math.cos(o.yaw) * v * dt; o.y -= Math.sin(o.pitch) * v * dt * 1.2;
       o.lash = 0.62 + 0.4 * clamp(v / L - 0.25, 0, 1.4);
       o.phase += (3.2 + 7.5 * v / L) * dt * (calm ? 0.5 : 1); o.beat += (3.4 + 3 * v / L) * dt * (calm ? 0.5 : 1);
-      if (o.x * o.dir > (o.dir > 0 ? W : 0) + L * 1.12) o.wait = rnd(0.4, 3);
+      o.y = clamp(o.y, low * 0.8, H - low * 0.8);
     }
 
     s.step = function (dt, face, tips) {
+      crowd += (clamp(1.12 - 0.06 * all.length, 0.68, 1) - crowd) * (1 - Math.exp(-dt / 0.8));     // many of them are each a little smaller
       all.forEach(function (o) {
         o.age += dt;
         if (o.going) { o.going += dt / 0.6; if (o.going >= 1) o.gone = true; }
@@ -476,15 +497,16 @@
       all = all.filter(function (o) { return !o.gone; });
     };
 
+    /* one on its way behind you or back fades over you, and does not jump */
     function show(g, alpha, front) {                 // whether there were any
-      var some = all.filter(function (o) { return o.d >= 0.5 === front && !(o.wait > 0); });
+      var some = all.filter(function (o) { return front ? o.d > 0.45 : o.d < 0.55; });
       some.sort(function (a, b) { return a.d - b.d; }).forEach(function (o) {
         o.length = length(o);
         /* a little off the side view, so it can be seen that it is solid */
         var yaw = o.yaw, off = 0.2 * Math.sin(o.age * 0.4 + o.seed);
         o.yaw = yaw + off; o.roll = 0.06 * Math.sin(o.age * 0.7 + o.seed);
         o.far = o.held ? 0 : clamp(0.4 - o.d, 0, 0.24);
-        draw(g, o, alpha * (1 - smooth(o.going)));
+        draw(g, o, alpha * (1 - smooth(o.going)) * (front ? smooth((o.d - 0.45) / 0.1) : 1));
         o.yaw = yaw;
       });
       return some.length > 0;

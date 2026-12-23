@@ -649,7 +649,7 @@
         if (!h.toy || h.toy.size < 0.12) {       // a tap: a middling one, on the spot
           if (h.toy) h.toy.gone = true;
           h.toy = make(h.thumb.x, h.thumb.y);
-          h.toy.size = rnd(0.3, 0.5);
+          h.toy.size = booth === 'smiski' ? rnd(0.3, 0.5) : rnd(0.45, 0.7);
           h.toy.th = rnd(0, TAU);
         }
         drop(h);
