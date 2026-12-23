@@ -1,8 +1,7 @@
 'use strict';
 
 /*
- * The photo booth (pages/photobooth.html): what goes on in its window. The
- * cabinet round it, and the strip that is pulled out of it, are in machine.js.
+ * The photo booth (pages/photobooth.html).
  *
  * You and your room are shown as a reflection in the pond, softly lit, on slow
  * water that your hands ripple (water.js), with koi swimming under the surface
@@ -13,9 +12,8 @@
  * or the space bar takes four photos, which come out as a strip to save or
  * print.
  *
- * There are three booths, and three words under the window to choose between
- * them. In one the lights are off and smiskis come out (smiski.js); in one it is
- * Christmas, with snow and puppies (winter.js).
+ * There are two booths, and two words under the window to choose between them.
+ * In the other the lights are off and smiskis come out (smiski.js).
  *
  * Hands are found by MediaPipe's hand landmarker, you by its selfie segmenter
  * (so that smiskis can sit on you) and your face by its face detector (so that
@@ -33,7 +31,7 @@
   var hint = el('hint'), count = el('count'), flash = el('flash');
   var W = stage.width, H = stage.height;            // a photo, 4 x 3
   function sheet() { var c = doc.createElement('canvas'); c.width = W; c.height = H; return c; }
-  /* `photo` is the whole picture, as the window shows it; on the strip each has
+  /* `photo` is the whole picture, square to its edges; the stage shows it with
      a painted edge. `under` is what the camera sees, `shoal` the koi in the water. */
   var photo = sheet(), under = sheet(), shoal = sheet(), ctx = photo.getContext('2d'), low = under.getContext('2d'), deep = shoal.getContext('2d');
   var TAU = Math.PI * 2;
@@ -58,10 +56,10 @@
   function setState(s) { state = s; body.setAttribute('data-state', s); }
   function tell(text) { if (hint.textContent !== text) hint.textContent = text; }
 
-  var HANDS = 'pinch and open your fingers to make a koi. click one to remove it. a peace sign takes the photos.';
-  var MOUSE = 'press and drag to make one, click one to remove it. the red button takes the photos.';
-  var SHY = 'pinch, open your fingers, drop one on your shoulder. click one to remove it. a peace sign takes the photos.';
-  function help() { return !finder ? MOUSE : booth === 'pond' ? HANDS : SHY; }
+  var HANDS = 'pinch and open your fingers to make a koi. pinch one to move it, or pull it off the edge to remove it. a peace sign takes the photos.';
+  var MOUSE = 'press and drag to make one. drag one to move it, click it to remove it. the red button takes the photos.';
+  var SHY = 'pinch, open your fingers, drop one on your shoulder. pinch one to move it, or pull it off the edge to remove it. a peace sign takes the photos.';
+  function help() { return !finder ? MOUSE : booth === 'smiski' ? SHY : HANDS; }
 
   /* ─── the koi ──────────────────────────────────────────────────── */
 
@@ -77,7 +75,7 @@
   }
 
   function make(x, y) {
-    if (crew()) return crew().make(x, y);
+    if (booth === 'smiski') return crew.make(x, y);
     var t = { art: painting(), x: x, y: y, size: 0, th: 0, phase: rnd(0, TAU), turn: 0, bend: 0,
               held: true, sunk: 0, age: 0, going: 0, gone: false };
     fish.push(t);
@@ -85,7 +83,7 @@
   }
 
   function letGo(t) {
-    if (t.smiski) { crew().letGo(t); return; }
+    if (t.smiski) { crew.letGo(t); return; }
     t.held = false; t.age = 0;
     var loose = swimming();
     if (loose.length === 1) way = Math.random() < 0.5 ? -1 : 1;
@@ -251,25 +249,16 @@
     ctx = deep;
     if (night < 1) fish.forEach(function (t) { drawKoi(t, smooth(t.sunk) * (1 - smooth(t.going)) * (1 - smooth(night))); });
     ctx = keep;
-    rooms(function (c, a) { c.behind(deep, a); });
+    if (night) crew.behind(deep, smooth(night));
   }
   function drawHeld() {
     if (night < 1) fish.forEach(function (t) { drawKoi(t, (1 - smooth(t.sunk)) * (1 - smooth(t.going)) * (1 - smooth(night))); });
-    rooms(function (c, a) { c.front(ctx, a); });
+    if (night) crew.front(ctx, smooth(night));
   }
 
   /* ─── which booth ──────────────────────────────────────────────── */
 
-  /* `night` and `snow` follow the choice: how far it is from the pond, and how
-     far the room it has gone to is the snowy one */
-  var booth = 'pond', night = 0, snow = 0;
-  var crews = { smiski: win.Smiski.open(W, H, topOfYou), christmas: win.Winter.open(W, H, topOfYou) };
-  function crew() { return crews[booth]; }           // whoever lives in this one; nobody, in the pond
-  function rooms(each) {                             // the rooms that show at all, and how much
-    var a = smooth(night), b = smooth(snow);
-    if (a * (1 - b)) each(crews.smiski, a * (1 - b));
-    if (a * b) each(crews.christmas, a * b);
-  }
+  var booth = 'pond', night = 0, crew = win.Smiski.open(W, H, topOfYou);   // `night` follows the choice
 
   /* how far down the picture you begin, in one column of it */
   function topOfYou(x) {
@@ -279,38 +268,23 @@
     return null;
   }
 
-  /* Before you step in, the curtain is half open on whichever room is chosen.
-     It is drawn while the room behind it is changed, and a couple of those who
-     live there are already about. */
-  var wanted = 'pond', moving = 0, met = {};
+  /* It can be chosen before you step in, too; the first time, a couple of those
+     who live in the other one are already about. */
+  var met = false;
   function change(to) {
-    if (state !== 'live' && state !== 'idle' || wanted === to) return;
-    wanted = to;
-    choices.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-choose') === to ? 'true' : 'false'); });
-    var me = ++moving;
-    if (state === 'live') { move(); return; }
-    body.setAttribute('data-curtain', 'shut');
-    wait(calm ? 0 : 750).then(function () {
-      if (me !== moving) return;
-      move();
-      return wait(calm ? 0 : 450).then(function () { if (me === moving) body.removeAttribute('data-curtain'); });
-    });
-  }
-  function move() {
-    if (booth === wanted) return;
+    if (state !== 'live' && state !== 'idle' || booth === to) return;
     hands.forEach(function (h) { if (h.toy || h.grab) drop(h); });
-    booth = wanted;
-    if (crew()) {
-      crew().home();
-      if (state === 'idle' && !met[booth]) [[0.33, 0.3], [0.72, 0.42]].forEach(function (p) {
-        var t = crew().make(p[0] * W, H * 0.8);
-        t.size = p[1]; crew().letGo(t);
+    booth = to;
+    if (to === 'smiski') {
+      crew.home();
+      if (state === 'idle' && !met) [[0.24, 0.3], [0.74, 0.42]].forEach(function (p) {
+        var t = crew.make(p[0] * W, H * 0.8);
+        t.size = p[1]; crew.letGo(t);
       });
-      met[booth] = true;
+      met = true;
     }
-    if (state === 'idle') { night = crew() ? 1 : 0; snow = booth === 'christmas' ? 1 : 0; }
-    else if (!night) snow = booth === 'christmas' ? 1 : 0;
-    body.setAttribute('data-booth', booth);
+    body.setAttribute('data-booth', to);
+    choices.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-choose') === to ? 'true' : 'false'); });
     if (state === 'live') tell(help());
   }
 
@@ -423,7 +397,7 @@
     if (water && water.ready()) {
       known += clamp((you.on ? 1 : 0) - known, -dt * 1.2, dt * 1.2);   // the room fades once it knows which part is you
       stir(dt);
-      water.draw(under, shoal, crop(), calm ? 40 : now, smooth(shown), smooth(known), smooth(night), smooth(snow), meter(now));
+      water.draw(under, shoal, crop(), calm ? 40 : now, smooth(shown), smooth(known), smooth(night), meter(now));
       ctx.drawImage(water.canvas, 0, 0);
     } else plain();
   }
@@ -556,7 +530,7 @@
 
   /* the koi or the smiski at a point, if there is one */
   function find(p, look) {
-    if (crew()) return crew().find(p.x, p.y, look);
+    if (booth === 'smiski') return crew.find(p.x, p.y, look);
     return swimming().filter(function (t) {
       var L = koiLen(t), dx = p.x - t.x, dy = p.y - t.y, u = clamp(dx * Math.cos(t.th) + dy * Math.sin(t.th), -L * 0.42, L * 0.42);
       return Math.hypot(dx - Math.cos(t.th) * u, dy - Math.sin(t.th) * u) < L * 0.13 + 12;
@@ -571,7 +545,7 @@
      it, and moved; pulled out of the picture, it is gone. */
   function carry(h, p) {
     var t = h.grab;
-    if (!t.held) { t.held = true; if (t.smiski) crew().lift(t); }
+    if (!t.held) { t.held = true; if (t.smiski) crew.lift(t); }
     t.x += (p.x - t.x) * 0.45; t.y += (p.y - t.y) * 0.45;
   }
   function putDown(h, p, lost) {                     // `lost`: the hand went out of sight, most likely over the edge
@@ -763,8 +737,6 @@
       return video.play();
     }).then(function () {
       setState('live');
-      moving++; move();                              // if the curtain was still drawn for a change of room
-      body.removeAttribute('data-curtain');
       tell('looking for your hands …');
       loadFinder().then(function (f) { finder = f; if (state === 'live') tell(help()); },
                         function () { if (state === 'live') tell(help()); });
@@ -780,8 +752,7 @@
   /* ─── four photos ──────────────────────────────────────────────── */
 
   var SHOTS = 4, run = 0, developing = false;
-  function cancel() { run++; developing = false; count.textContent = ''; lamps(0); }
-  function lamps(n) { body.setAttribute('data-shot', n); }   // four small lamps say which photo it is
+  function cancel() { run++; developing = false; count.textContent = ''; }
 
   function snap() {
     var c = sheet();
@@ -801,7 +772,6 @@
     function next() {
       var n = 3;
       tell((photos.length + 1) + ' of ' + SHOTS);
-      lamps(photos.length + 1);
       function tick() {
         if (me !== run) return;
         if (n) { count.textContent = n--; return wait(850).then(tick); }
@@ -833,9 +803,6 @@
     if (booth === 'smiski') {                        // these two have got out of theirs
       win.Smiski.draw(g, { act: 'sit', age: 1, x: 236, y: TOP + 2 * STEP + 30, high: 236, glow: 0 }, 1);
       win.Smiski.draw(g, { act: 'nap', age: 1.6, shut: true, x: SW / 2 + 12, y: SH - 172, high: 190, glow: 0 }, 1);
-    } else if (booth === 'christmas') {
-      win.Winter.draw(g, { act: 'sit', age: 1, x: 220, y: TOP + 2 * STEP + 44, high: 250 }, 1);
-      win.Winter.draw(g, { act: 'nap', age: 0, shut: true, x: SW / 2, y: SH - 166, high: 200 }, 1);
     } else {
       drawKoi({ art: painting(), x: 168, y: TOP + 2 * STEP - 4, size: 0.86, th: 1.2, phase: 1.2, bend: -0.9 }, 1);
       drawKoi({ art: painting(), x: SW / 2, y: SH - 238, size: 0.9, th: Math.PI, phase: 1.2, bend: 0.5 }, 1);
@@ -877,11 +844,9 @@
         el('sheet').appendChild(im);
       }
       leaveCamera();                                 // the light goes off while you look at it
-      lamps(0);
       el('result').hidden = false;
       setState('done');
       el('result').focus({ preventScroll: true });
-      win.Machine.deliver(function () { el('save').focus({ preventScroll: true }); });
     }, 'image/png');
   }
 
@@ -913,12 +878,11 @@
 
   function press() {                                 // the round button: start, or think better of it
     if (state === 'shooting') { cancel(); setState('live'); tell(help()); }
-    else if (state === 'idle') enter();
     else shoot();
   }
   el('shutter').addEventListener('click', press);
   el('enter').addEventListener('click', enter);
-  el('clear').addEventListener('click', function () { if (crew()) crew().clear(); else swimming().forEach(remove); });
+  el('clear').addEventListener('click', function () { if (booth === 'smiski') crew.clear(); else swimming().forEach(remove); });
   var choices = Array.prototype.slice.call(doc.querySelectorAll('[data-choose]'));
   choices.forEach(function (b) { b.addEventListener('click', function () { change(b.getAttribute('data-choose')); }); });
   el('save').addEventListener('click', save);
@@ -935,8 +899,8 @@
   /* ─── the loop ─────────────────────────────────────────────────── */
 
   var last = 0;
-  function tips() {                                  // whatever is pointing
-    var p = hands.filter(function (h) { return h.pointing && !h.toy && !h.grab && !h.missing && !h.mouse; }).map(function (h) { return h.tip; });
+  function tips() {                                  // whatever is pointing; not fingers about to pinch, which would send the shy ones into hiding
+    var p = hands.filter(function (h) { return h.pointing && h.gap > 0.85 && !h.toy && !h.grab && !h.missing && !h.mouse; }).map(function (h) { return h.tip; });
     return hover ? p.concat({ x: hover.x, y: hover.y, mouse: true }) : p;
   }
 
@@ -946,15 +910,14 @@
     if (state !== 'done' && !developing) {
       look(now);
       handsAt(dt);
-      night = clamp(night + (crew() ? dt : -dt) / 0.9, 0, 1);
-      if (crew()) snow = clamp(snow + (booth === 'christmas' ? dt : -dt) / 0.9, 0, 1);
+      night = clamp(night + (booth === 'smiski' ? dt : -dt) / 0.9, 0, 1);
       if (night < 1) step(dt);
-      rooms(function (c) { c.step(dt, faces[0], tips()); });
+      if (night) crew.step(dt, faces[0], tips());
       drawShoal();
       drawYou(dt, now);
       drawHeld();
       show.clearRect(0, 0, W, H);
-      show.drawImage(photo, 0, 0);
+      frameUp(show, photo, edges[0], 0, 0);
       drawMarks();
     }
     requestAnimationFrame(frame);
@@ -964,6 +927,8 @@
     wash = Paint.wash(416, 312);
     water = win.Water ? win.Water.open(wash, W, H) : null;
     edges = [Paint.edge(W, H, 3), Paint.edge(W, H, 21)];
+    flash.style.webkitMaskImage = flash.style.maskImage = 'url(' + edges[0].mask.toDataURL() + ')';
+    el('shutter').style.backgroundImage = 'url(' + Paint.mark(17).toDataURL() + ')';
     var grain = doc.querySelector('.grain');
     if (grain) grain.style.backgroundImage = 'url(' + Paint.grain(220).toDataURL() + ')';
     /* two koi are already here */
@@ -973,7 +938,6 @@
     });
     last = clock();
     frame();
-    wait(500).then(function () { if (!moving) body.removeAttribute('data-curtain'); });
   }
 
   /* the koi are drawn in the page's own type, so wait for it (but not long) */

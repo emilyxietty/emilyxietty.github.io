@@ -90,40 +90,29 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     camera picture stays faint until hands can play (`is-ready`). A phone may
     put the sound to sleep as the camera comes on: `listen` watches its clock
     and wakes it.
-  - `photobooth.html` (`static/photobooth/`): a photo booth made to look
-    like a real one: a walnut and cream enamel cabinet
-    (`photobooth.css`; its materials are painted by `machine.js`) with a
-    lit sign, a coral curtain, and a strip that hangs out of a slot
-    until it is pulled (`Machine.deliver`). It has three rooms, chosen
-    by the keys under the window; before "step in" the curtain is half
-    open on the chosen one, and is drawn while it is changed (`change`,
-    `move`). In "pond" the camera's whole picture, room included, is a
-    softly lit reflection on moving water (`water.js`, WebGL: `kind` is
-    the filter; Emily wants it light and cute, with no cut-out edges and
-    her background kept), and koi swim under the surface through it, all
-    one way round, keeping apart, bending as they turn, staying inside
-    the picture and off faces. In "smiski" (`smiski.js`) the lights are
-    low and small glowing figures, drawn from scratch each frame on a
-    few joints, sit on the person's head, stand behind them, walk along
-    their shoulders and do things (`ACTS`: walk, hoop, cheer, stack,
-    thumb, sweater, think, teach, sit, nap); adding one means adding a
-    pose to `ACTS` and to the `turns` of `SMISKIS`. In "christmas"
-    (`winter.js`) it is a snowy evening with a string of lights, a small
-    pine and caramel puppies with a robin, drawn like a printed card
-    (thick ink line, flat colour, fat snow), all original characters
-    (keep them so: no Peanuts or other borrowed ones on the public
-    site); they live by the same rules as the smiskis (`Smiski.open`
-    takes a cast) with `ACTS` and drawing of their own. Pinching and
-    opening the fingers makes a koi, a smiski or a puppy (a mouse
-    presses and drags); one already there can be picked up, pulled out
-    of the picture or clicked away, and "clear" empties the booth; a
-    peace sign, the red mark or space takes four photos. `photobooth.js`
-    finds hands, faces and the person's outline with MediaPipe, loaded
-    from a CDN only after "step in"; no picture leaves the page.
-    `paint.js` holds the paintings (the koi copied from the music page,
-    a lily and a bubble that are resting) and the ragged edge each
-    picture has on the strip. The strip is 2 x 6 in at 600 dpi, and
-    prints twice on a 4 x 6 in sheet.
+  - `photobooth.html` (`static/photobooth/`): a photo booth with two
+    rooms, chosen by the words under the window. They can be changed
+    before "step in" too. In "pond" the camera's whole picture, room
+    included, is a softly lit reflection on moving water (`water.js`,
+    WebGL: `kind` is the filter; Emily wants it light and cute, with no
+    cut-out edges and her background kept), and koi swim under the
+    surface through it, all one way round, keeping apart, bending as
+    they turn, staying inside the picture and off faces. In "smiski"
+    (`smiski.js`) the lights are low and small glowing figures, drawn
+    from scratch each frame on a few joints, sit on the person's head,
+    stand behind them, walk along their shoulders and do things (`ACTS`:
+    walk, hoop, cheer, stack, thumb, sweater, think, teach, sit, nap);
+    adding one means adding a pose to `ACTS` and to `TURNS`. Pinching
+    and opening the fingers makes a koi or a smiski (a mouse presses and
+    drags); one already there can be picked up, pulled out of the
+    picture or clicked away, and "clear" empties the booth; a peace
+    sign, the red mark or space takes four photos. `photobooth.js` finds
+    hands, faces and the person's outline with MediaPipe, loaded from a
+    CDN only after "step in"; no picture leaves the page. `paint.js`
+    holds the paintings (the koi copied from the music page, a lily and
+    a bubble that are resting) and the ragged edge every picture has.
+    The strip is 2 x 6 in at 600 dpi, and prints twice on a 4 x 6 in
+    sheet.
   - also `swift.html`, `tempo.html`, `tempoapp.html`, `debateresume.html`,
     `newtab.html`, and `play.html` (kept on disk, unlinked).
 - `css/style.css` — primary stylesheet for `index.html`. The bottom of the

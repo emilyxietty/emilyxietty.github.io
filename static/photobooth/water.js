@@ -12,7 +12,7 @@
  * or a koi's tail moves. The water is the home page's (js/pond.js: SURFACE,
  * WAVES).
  *
- * With `night` (and `snow`, which is a bluer, lighter evening) there is no water: the lights in the room are low, with a soft
+ * With `night` there is no water: the lights in the room are low, with a soft
  * pool of light round the person (`pool`, their outline blurred away to
  * nothing, so they never look cut out), and whatever is on the koi's sheet
  * stands behind them.
@@ -28,7 +28,7 @@
     'uniform sampler2D pic, koi, wash, slope, mask, pool;', // the camera's picture, the koi, bare water, how the waves tilt, the person, the light round them
     'uniform vec2 res;',
     'uniform vec4 fit;',                              // where the camera's picture lies on this one: x, y, width, height
-    'uniform float t, you, known, night, snow, gain;', // seconds; how much of the camera shows; whether the outline is known yet; the dark room; and whether that is the snowy one; how much light to add
+    'uniform float t, you, known, night, gain;',      // seconds; how much of the camera shows; whether the outline is known yet; the dark room; how much light to add
 
     'vec2 grad(vec2 i) {',
     '  vec3 p = fract(vec3(i.xyx) * vec3(0.1031, 0.1030, 0.0973));',
@@ -100,8 +100,8 @@
     '  float lit = 0.0;',
     '  for (int n = 0; n < 4; n++) lit += texture2D(pool, m + 0.05 * vec2(n < 2 ? -1.0 : 1.0, n == 0 || n == 2 ? -1.0 : 1.0)).a * 0.25;',
     '  lit = mix(0.6, smoothstep(0.0, 0.9, lit), known);',
-    '  vec3 dusk = face * mix(mix(vec3(0.5, 0.58, 0.63), vec3(0.33, 0.53, 0.8), snow), mix(vec3(0.97, 0.96, 0.93), vec3(1.02, 0.985, 0.94), snow), lit);',
-    '  dusk = mix(mix(vec3(0.24, 0.31, 0.33), vec3(0.27, 0.46, 0.7), snow), dusk, you);',
+    '  vec3 dusk = face * mix(vec3(0.5, 0.58, 0.63), vec3(0.97, 0.96, 0.93), lit);',
+    '  dusk = mix(vec3(0.24, 0.31, 0.33), dusk, you);',
     '  col = mix(col, mix(dusk * (1.0 - swim.a) + swim.rgb, dusk, me * you), night);',
 
     // light on the water, lightest where a face is
@@ -207,7 +207,7 @@
     function build() {
       var fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), flat = new Uint8Array(gw * gh * 4), i;
       if (!fine || !fine.precision) return false;
-      surface = program(SURFACE, ['pic', 'koi', 'wash', 'slope', 'mask', 'pool', 'res', 'fit', 't', 'you', 'known', 'night', 'snow', 'gain'], U);
+      surface = program(SURFACE, ['pic', 'koi', 'wash', 'slope', 'mask', 'pool', 'res', 'fit', 't', 'you', 'known', 'night', 'gain'], U);
       waves = program(WAVES, ['state', 'cell', 'size', 'drops'], S);
       slopes = program(SLOPES, ['state', 'cell'], G);
       if (!surface || !waves || !slopes) return false;
@@ -274,7 +274,7 @@
 
     /* `under` is a W x H canvas holding the camera's picture, `koi` one with
        the fish on it; `fit` is where the camera's picture was laid */
-    s.draw = function (under, koi, fit, t, you, known, night, snow, gain) {
+    s.draw = function (under, koi, fit, t, you, known, night, gain) {
       if (!ok) return;
       gl.useProgram(slopes);
       use(4, field[cur].tex);
@@ -290,7 +290,7 @@
       gl.useProgram(surface);
       use(2, washTex); use(3, tilt.tex); use(5, maskTex); use(6, poolTex);
       gl.uniform4f(U.fit, fit.x, fit.y, fit.w, fit.h);
-      gl.uniform1f(U.t, t); gl.uniform1f(U.you, you); gl.uniform1f(U.known, known); gl.uniform1f(U.night, night); gl.uniform1f(U.snow, snow); gl.uniform1f(U.gain, gain);
+      gl.uniform1f(U.t, t); gl.uniform1f(U.you, you); gl.uniform1f(U.known, known); gl.uniform1f(U.night, night); gl.uniform1f(U.gain, gain);
       run(null, W, H);
     };
     return s;

@@ -14,10 +14,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
     <link rel="stylesheet" href="../css/header.css?v=2">
-    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=12">
+    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=13">
 </head>
 
-<body data-state="idle" data-curtain="shut">
+<body data-state="idle">
 
     <!-- the same on every inner page: css/header.css -->
     <header class="site-head">
@@ -34,55 +34,32 @@
 
     <h1 class="sr-only">photo booth</h1>
 
-    <!-- the booth: a cabinet with a lit sign, a window behind a curtain, and
-         keys under it. What it is made of is in static/photobooth/machine.js,
-         what goes on in the window in static/photobooth/photobooth.js -->
-    <main class="booth cabinet" id="booth">
-        <div class="panel">
-            <p class="sign" aria-hidden="true">photo booth</p>
-
-            <div class="front">
-                <i class="tube" aria-hidden="true"></i>
-                <div class="glass">
-                    <canvas id="stage" width="1040" height="780" role="img" aria-label="you, in the photo booth"></canvas>
-                    <canvas id="marks" width="1040" height="780" aria-hidden="true"></canvas>
-                    <p class="count" id="count" aria-hidden="true"></p>
-                    <div class="curtain" aria-hidden="true"><i></i><i></i></div>
-                    <button type="button" class="enter" id="enter">step in</button>
-                    <div class="flash" id="flash" aria-hidden="true"></div>
-                </div>
-                <i class="tube" aria-hidden="true"></i>
-            </div>
-
-            <div class="tools">
-                <div class="choices" role="group" aria-label="which booth">
-                    <button type="button" class="key" data-choose="pond" aria-pressed="true">pond</button>
-                    <button type="button" class="key" data-choose="smiski" aria-pressed="false">smiski</button>
-                    <button type="button" class="key" data-choose="christmas" aria-pressed="false">christmas</button>
-                </div>
-                <button type="button" class="shutter" id="shutter" aria-label="take four photos"></button>
-                <div class="side">
-                    <span class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                    <button type="button" class="key" id="clear">clear</button>
-                </div>
-            </div>
-
-            <p class="hint" id="hint" role="status">pick a room and step in. your camera stays on this page.</p>
+    <!-- the booth: a small window of water that shows you, once you step in
+         (static/photobooth/photobooth.js) -->
+    <main class="booth" id="booth">
+        <div class="glass">
+            <canvas id="stage" width="1040" height="780" role="img" aria-label="you, reflected in a koi pond"></canvas>
+            <canvas id="marks" width="1040" height="780" aria-hidden="true"></canvas>
+            <button type="button" class="enter" id="enter">step in</button>
+            <p class="count" id="count" aria-hidden="true"></p>
+            <div class="flash" id="flash" aria-hidden="true"></div>
         </div>
+
+        <div class="tools">
+            <div class="choices" role="group" aria-label="which booth">
+                <button type="button" data-choose="pond" aria-pressed="true">pond</button>
+                <button type="button" data-choose="smiski" aria-pressed="false">smiski</button>
+            </div>
+            <button type="button" class="shutter" id="shutter" aria-label="take four photos"></button>
+            <button type="button" id="clear">clear</button>
+        </div>
+
+        <p class="hint" id="hint" role="status">pick a room and step in. your camera stays on this page.</p>
     </main>
 
-    <!-- the side of the cabinet, once four photos are taken: the strip hangs
-         out of the slot until it is pulled (static/photobooth/machine.js) -->
+    <!-- the strip, once four photos are taken -->
     <section class="result" id="result" aria-label="your photos" tabindex="-1" hidden>
-        <div class="chute cabinet">
-            <div class="panel">
-                <p class="plate" aria-hidden="true">pull to keep</p>
-                <div class="mouth"></div>
-            </div>
-        </div>
-        <div class="feed">
-            <button type="button" class="strip" id="pull" aria-label="your strip of four photos. pull it out to keep it"><img id="strip" alt=""></button>
-        </div>
+        <div class="slot"><img id="strip" alt="a strip of your four photos"></div>
         <div class="result-links">
             <button type="button" id="save">save</button>
             <button type="button" id="print">print</button>
@@ -99,11 +76,9 @@
 
     <script src="../js/header.js?v=1"></script>
     <script src="../static/photobooth/paint.js?v=6"></script>
-    <script src="../static/photobooth/water.js?v=9"></script>
-    <script src="../static/photobooth/smiski.js?v=11"></script>
-    <script src="../static/photobooth/winter.js?v=4"></script>
-    <script src="../static/photobooth/machine.js?v=1"></script>
-    <script src="../static/photobooth/photobooth.js?v=23"></script>
+    <script src="../static/photobooth/water.js?v=10"></script>
+    <script src="../static/photobooth/smiski.js?v=12"></script>
+    <script src="../static/photobooth/photobooth.js?v=25"></script>
 </body>
 
 </html>
