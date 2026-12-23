@@ -15,8 +15,8 @@
  * Goldfish.draw(g, fish) paints one on a 2D canvas. Goldfish.open(W, H) is a
  * tankful of them, though it starts with one: each swims at a depth `d`, 0 at
  * the back and 1 against the glass, which says how large and how dim it is;
- * those under a half are behind the person. They stay in the picture: one that
- * comes to the side turns round, and swims back at another depth. Now and then
+ * those under a half are behind the person. They stay about the picture: one that
+ * comes to the side goes a little way out, turns round, and swims back at another depth. Now and then
  * that is behind the person, but only for the one crossing (`turn`).
  */
 (function (win) {
@@ -380,7 +380,7 @@
     function near(d) { return 150 + 60 * d + 130 * d * d + 60 * Math.pow(d, 6); }       // how long one is at a depth
     function fish(x, y, d, dir, tone) {
       return { gold: true, x: x, y: y, d: d, deep: d, dir: dir, yaw: dir > 0 ? Math.PI : 0, to: dir > 0 ? Math.PI : 0, tone: tone, big: 1, own: 1, size: 1, seed: rnd(0, 9),
-               pitch: 0, bend: 0, phase: rnd(0, TAU), beat: rnd(0, TAU), pace: 1, goal: y, rest: rnd(2, 6), shy: 0, dart: 0, held: false, going: 0, gone: false, age: 9 };
+               pitch: 0, bend: 0, phase: rnd(0, TAU), beat: rnd(0, TAU), pace: 1, goal: y, rest: rnd(2, 6), shy: 0, edge: rnd(0.1, 0.6), dart: 0, held: false, going: 0, gone: false, age: 9 };
     }
     s.home = function () {                           // there is always one
       var n = all.filter(function (o) { return !o.going; }).length;
@@ -424,6 +424,7 @@
         all.forEach(function (t) { if (t !== o && t.d > 0.5) there += (t.side || 0) * o.side; });
         if (there > 0 || there === 0 && Math.random() < 0.3) o.swap = true;
       }
+      o.edge = rnd(0.1, 0.6);                        // how near it comes the next time, in lengths of itself: at 0.4 its nose is at the side
       about(o);
     }
 
@@ -436,7 +437,7 @@
       o.rest -= dt; o.shy -= dt;
       if (o.rest < 0) {
         o.rest = rnd(2.5, 7);
-        o.goal = clamp(o.y + rnd(-0.45, 0.45) * H, H * 0.14, H * 0.84); o.pace = rnd(0.7, 1.35);
+        o.goal = clamp(o.y + rnd(-0.45, 0.45) * H, H * 0.08, H * 0.92); o.pace = rnd(0.7, 1.35);
         if (front && Math.random() < 0.25 && o.x > W * 0.3 && o.x < W * 0.7) about(o);      // not behind you, where it would be out of sight for long
       }
       want = o.goal;
@@ -444,8 +445,8 @@
         want = lure.y + 0.24 * L * Math.sin(o.age * 0.9 + o.seed);
         if ((lure.x - o.x) * o.dir < -L * 0.95 && Math.abs(o.yaw - o.to) < 0.2) about(o);
       }
-      low = L * 0.34;                                // no nearer the top or the bottom than this, or its fins are cut off
-      if (room(o) < Math.min(L * 0.9, W * 0.36) && Math.abs(o.yaw - o.to) < 0.2) turn(o);
+      low = L * 0.16;                                // its fins may go out at the top and the bottom, but not its body
+      if (room(o) < L * o.edge && Math.abs(o.yaw - o.to) < 0.2) turn(o);
       all.forEach(function (t) {                     // and none of them through each other
         if (t === o || Math.abs(t.d - o.d) > 0.4) return;
         d = (L + length(t)) * 0.45;
@@ -478,7 +479,7 @@
       o.bend += ((o.yaw - was) / Math.max(dt, 0.001) * 0.42 - o.bend) * (1 - Math.exp(-dt / 0.2));
       o.dart *= Math.exp(-dt / 0.7);
       v = L * (0.34 * o.pace * (0.8 + 0.2 * Math.sin(o.age * 1.3 + o.seed)) + 1.7 * o.dart) * (calm ? 0.45 : 1) * (lure ? 0.75 : front ? 1 : 1.5) * clamp(give, 0.4, 1.4);
-      if (-Math.cos(o.yaw) * (o.x < W / 2 ? -1 : 1) > 0) v *= clamp(Math.min(o.x, W - o.x) / (L * 0.8), 0.12, 1);      // it slows for the glass
+      if (-Math.cos(o.yaw) * (o.x < W / 2 ? -1 : 1) > 0) v *= clamp(Math.min(o.x, W - o.x) / (L * 0.5), 0.35, 1);      // it slows for the glass
       o.x -= Math.cos(o.yaw) * v * dt; o.y -= Math.sin(o.pitch) * v * dt * 1.2;
       o.lash = 0.62 + 0.4 * clamp(v / L - 0.25, 0, 1.4);
       o.phase += (3.2 + 7.5 * v / L) * dt * (calm ? 0.5 : 1); o.beat += (3.4 + 3 * v / L) * dt * (calm ? 0.5 : 1);
