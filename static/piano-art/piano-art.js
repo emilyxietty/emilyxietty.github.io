@@ -1810,12 +1810,14 @@
     }
   }
 
-  function play(midi, pan) {
-    if (!audio() || !awake(function () { play(midi, pan); })) return;
-    var t = ac.currentTime;
+  /* hands.js also says how `loud`, where it goes (`to`) and when (`at`), and
+     can put a finger on the string (`damp`) */
+  function play(midi, pan, loud, to, at) {
+    if (!audio() || !awake(function () { play(midi, pan, loud, to); })) return null;
+    var t = Math.max(at || 0, ac.currentTime);
     var f = 440 * Math.pow(2, (midi - 69) / 12);
     var u = clamp((midi - 42) / 45, 0, 1);           // 0 low, 1 high
-    var peak = 0.3 - 0.12 * u;
+    var peak = (0.3 - 0.12 * u) * (loud || 1);
     var tau = 1.5 - 0.9 * u;                         // low notes ring longer
     var end = t + tau * 6;
 
@@ -1842,10 +1844,11 @@
     b.connect(bg);
     bg.connect(g);
     g.connect(lp);
-    out(lp, pan);
+    out(lp, pan, to);
     a.start(t); b.start(t);
     a.stop(end); b.stop(end);
     a.onended = function () { lp.disconnect(); };
+    return { damp: function (tau) { g.gain.setTargetAtTime(0, Math.max(t + 0.02, ac.currentTime), tau); } };
   }
 
   /* The ocarina: one blown note. It starts with a puff of breath and a pitch
@@ -2417,13 +2420,11 @@
   pond.rnd = rnd; pond.clamp = clamp; pond.smooth = smooth; pond.easeOut = easeOut; pond.rgba = rgba;
   pond.PIGMENTS = PIGMENTS; pond.NAMES = NAMES; pond.FONT = FONT;
   pond.canvas = canvas; pond.air = air;
-  pond.koi = function (pig) { return pick(kois, pig, makeKoi, PIGMENTS[pig]); };
-  pond.swim = function (m, alpha, onto, scale) { var c = ctx; ctx = onto; swim(m, alpha, scale); ctx = c; };
   pond.ground = function () { return ground; };
   pond.over = function (yes) { ctx = yes ? sky : water; if (yes) aired = true; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; };
   pond.pen = pen; pond.dots = dots; pond.now = now;
   pond.size = function () { return { W: W, H: H, S: S, DPR: DPR }; };
-  pond.audio = audio;
+  pond.audio = audio; pond.play = play;
   pond.bus = function () { return bus; };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);

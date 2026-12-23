@@ -17,21 +17,25 @@
  *   touching              its note, which sings each time the loop comes round
  *   a fist                rest. both together, for a moment, clear the water
  *   turning it over       its back to the camera: the left hand's chord is
- *                         minor, and the right hand's note is a duet, a second
- *                         voice above it that fits the chord
+ *                         minor, and the right hand's note is flat
  *   a quick dip           sound it again, as if tapping the water
  *   a shake               it wavers
  *   hands far apart       echo
+ *   the head              for chords only: tilted right the next one is sharp,
+ *                         tilted left, flat. it is read as the chord begins, so
+ *                         the head can come up again, and may sway: see `latch`
+ *
+ * What sings is the page's own voice, a piano or strings (`TONES`), chosen below the water.
  *
  * What is heard happens to the water (drops.js). A chord is a drop for each
  * voice, falling round the left hand: rings roll out from it, its colour
  * billows out, and while it is held the water goes on ringing there, closer
  * the higher the note, and where their rings cross is the pattern of the
- * chord. A note is a koi in its colour, let go from the right hand's raised
- * fingertips. It circles them for as long as the note is held and swims off
- * when the next one comes; a planted note's koi stays where it was left, and
- * comes up to sing every time the loop comes round. Koi and hands are both
- * under the surface, bent by all this. A small picture in the corner shows what
+ * chord. A note is a brush: the right hand's raised fingertips let its colour
+ * into the water, wherever they go, in a wider stroke the more the voice opens,
+ * and the current carries it off. A planted note stays as a little of its
+ * colour, and blooms every time the loop comes round. The hands are under the
+ * surface, bent by all this. A small picture in the middle shows what
  * the camera sees and how the hands in it are being read.
  *
  * Grow with one hand and bloom with the other is the idea of cupidbity's
@@ -51,6 +55,7 @@
   var clamp = P.clamp, rnd = P.rnd, smooth = P.smooth, rgba = P.rgba;
 
   var CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  var FACE = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
   var MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
   /* ─── what can be played ───────────────────────────────────────── */
@@ -72,15 +77,17 @@
 
   var on = false;                     // is this the sound now
   var left = makeHand('left'), right = makeHand('right');
-  var chord = { i: 0, oct: 1, minor: false, grow: 0, held: false, since: 0, settled: 0 };
-  var voice = { i: 7, bloom: 0, y: 0, x: 0, since: 0, settled: 7 };
+  var chord = { i: 0, oct: 1, minor: false, grow: 0, held: false, since: 0, settled: 0, bend: 0, settledBend: 0, left: -9, bentAt: -9, stale: false, hits: 0, rang: -9 };
+  var voice = { i: 7, bloom: 0, y: 0, x: 0, since: 0, settled: 7, bend: 0, settledBend: 0, hits: 0, rang: -9 };
   var planted = [];                   // planted notes
   var rings = [];
-  var fish = [];                      // the notes of the right hand: `lead` is the one being sung
   var pool = null, drops = [], falling = [], home = [0, 0];     // the live water, beads in the air, chord notes about to land
   var clearing = 0;
-  var duet = 0;                       // how much of the second voice there is
   var space = 0;                      // how far apart the hands are, as echo
+
+  /* the head: how far it is tilted (in degrees, to its own right), and what that
+     asks for: 1 a sharp, -1 a flat */
+  var head = { tilt: 0, rest: 0, bend: 0, since: -9, used: -9, seen: -9, eyes: null, next: 0 };
 
   function makeHand(side) {
     return {
@@ -134,7 +141,8 @@
     ['raise or lower it for another octave', function () { return done.octaves > 1; }],
     ['now the left hand, for chords. the shapes are the same, and leaning out adds more drops', function () { return done.chords > 2; }],
     ['turn the left hand over, its back to the camera, for minor', function () { return done.minor; }],
-    ['turn the right hand over and a second voice joins in', function () { return done.duet || done.wait > 14; }],
+    ['turn the right hand over, its back to the camera, for a flat', function () { return done.flat || done.wait > 14; }],
+    ['tilt your head right as you play a chord and it is sharp. left is flat', function () { return done.bent || !camera.face || done.wait > 14; }],
     ['dip either hand quickly, as if tapping the water, to sound it again', function () { return done.dipped || done.wait > 14; }],
     ['touch thumb to finger, the others up, to keep the chord', function () { return done.held; }],
     ['do the same on the right to plant the note', function () { return done.planted; }],
@@ -147,11 +155,11 @@
     ['now hold the left for a chord. it stays when you let go; tap to stop it', function () { return done.grown > 1.5; }],
     ['a quick tap on the right plants a note', function () { return done.planted; }]
   ];
-  var MINOR_STEP = 5, DUET_STEP = 6, DIP_STEP = 7, SHAKE_STEP = 10, APART_STEP = 11;     // these count only when asked for
+  var MINOR_STEP = 5, DIP_STEP = 8, SHAKE_STEP = 11, APART_STEP = 12;     // these count only when asked for
   var done, step = 0;
   function afresh() {
     step = 0;
-    done = { sung: 0, grown: 0, notes: 0, chords: 0, least: 1, most: 0, octaves: 0, thumbs: 0, minor: false, duet: false, dipped: false, shook: false, apart: false, wait: 0, held: false, planted: false, cleared: false, after: 0 };
+    done = { sung: 0, grown: 0, notes: 0, chords: 0, least: 1, most: 0, octaves: 0, thumbs: 0, minor: false, flat: false, bent: false, dipped: false, shook: false, apart: false, wait: 0, held: false, planted: false, cleared: false, after: 0 };
   }
   afresh();
 
@@ -170,7 +178,7 @@
 
   /* ─── the camera, and finding hands in it ──────────────────────── */
 
-  var camera = { state: 'off', video: null, stream: null, finder: null, last: -1, turn: 0 };
+  var camera = { state: 'off', video: null, stream: null, finder: null, face: null, last: -1, turn: 0 };
 
   function openCamera() {
     var turn = ++camera.turn, md = win.navigator.mediaDevices;
@@ -212,6 +220,7 @@
     if (camera.video) camera.video.srcObject = null;
     frameBox.classList.remove('is-on', 'is-ready');
     camera.ready = false;
+    head.bend = 0; head.eyes = null; head.seen = head.used = -9; head.next = 0; view = null;
     mg.clearRect(0, 0, map.width, map.height);
     camera.state = 'off';
   }
@@ -256,7 +265,8 @@
           });
         });
       }),
-      fetchAll(MODEL, 'model')
+      fetchAll(MODEL, 'model'),
+      fetchAll(FACE, 'face').catch(function () { return null; })       // without it there are only no sharps
     ]).catch(function (err) { fetching = null; throw err; }));
   }
   function fetchEarly() {
@@ -274,7 +284,14 @@
           minHandDetectionConfidence: 0.7, minHandPresenceConfidence: 0.7, minTrackingConfidence: 0.6     // or it finds hands in curtains
         });
       }
-      return make('GPU').catch(function () { return make('CPU'); });
+      return make('GPU').catch(function () { return make('CPU'); })
+        .then(function (f) {
+          /* one after the other: two at once get in each other's way */
+          if (!all[2]) return f;
+          return m.FaceDetector.createFromOptions(files, {
+            baseOptions: { modelAssetBuffer: new Uint8Array(all[2].slice(0)), delegate: 'CPU' }, runningMode: 'VIDEO', minDetectionConfidence: 0.5
+          }).then(function (e) { camera.face = e; return f; }, function () { return f; });
+        });
     }).then(function (f) { camera.finder = f; return f; });
   }
 
@@ -373,17 +390,17 @@
 
   /* the chord's own notes: root, third and fifth, as [step of the scale, pitch] */
   function triad() {
-    var i = chord.i, r = STEPS[i];
-    return [[i, r], [(i + 2) % 7, (r + (chord.minor ? 3 : 4)) % 12], [(i + 4) % 7, (r + 7) % 12]];
+    var i = chord.i, r = STEPS[i] + chord.bend + 12;
+    return [[i, r % 12], [(i + 2) % 7, (r + (chord.minor ? 3 : 4)) % 12], [(i + 4) % 7, (r + 7) % 12]];
   }
 
   /* The chord as voices: root, third and fifth close together, always, so it is
      plainly that chord; then its root again down low, and last an octave up.
      Everything but the low one moves with the octave. Each is [name, pitch]. */
   function harmony(v) {
-    var t = triad(), up = 12 * (chord.oct - 1), root = fold(t[0][1], 53);
-    if (v === 3) return [LETTERS[chord.i], fold(t[0][1], 40)];
-    if (v === 4) return [LETTERS[chord.i], root + 12 + up];
+    var t = triad(), up = 12 * (chord.oct - 1), root = fold(STEPS[chord.i], 53) + chord.bend;
+    if (v === 3) return [spell(t[0][0], t[0][1]), fold(STEPS[chord.i], 40) + chord.bend];
+    if (v === 4) return [spell(t[0][0], t[0][1]), root + 12 + up];
     return [spell(t[v][0], t[v][1]), root + [0, chord.minor ? 3 : 4, 7][v] + up];
   }
   var LOUD = [1.1, 0.95, 0.9, 1.2, 0.55];
@@ -394,29 +411,81 @@
     if (g < 0.05) return 0;
     return 3 * clamp((g - 0.05) / 0.07, 0, 1) + clamp((g - 0.3) / 0.25, 0, 1) + clamp((g - 0.78) / 0.17, 0, 1);
   }
-  function spell(step, pc) { var d = (pc - STEPS[step] + 18) % 12 - 6; return LETTERS[step] + (d > 0 ? '#' : d < 0 ? 'b' : ''); }
-
-  /* The note of a shape (0 to 6, and 7 more for each octave up), as [name,
-     pitch]. It bends to the chord being held: over d major an f is an f#, and
-     over c minor an e is an e flat. */
-  function melody(i) {
-    var step = i % 7, pc = STEPS[step];
-    if (chord.grow > 0.06) triad().forEach(function (n) { if (n[0] === step) pc = n[1]; });
-    return [spell(step, pc), 48 + 12 * Math.floor(i / 7) + pc];
+  /* how far a pitch is from the plain note of that step, and its name. one that
+     would be doubly sharp or flat goes by its plainer name */
+  function off(step, pc) { return ((pc - STEPS[step] + 30) % 12) - 6; }
+  function spell(step, pc) {
+    var d = off(step, pc);
+    if (Math.abs(d) > 1) { step = STEPS.indexOf((pc + 12) % 12); if (step < 0) return P.NAMES[(pc + 12) % 12].replace('#', '\u266f'); d = 0; }
+    return LETTERS[step] + (d > 0 ? '\u266f' : d < 0 ? '\u266d' : '');
   }
 
-  /* the shape whose note goes with that one: the next of the chord's own above
-     it, not too near, or a third up when there is no chord */
-  function partner(i) {
-    var s, own = triad().map(function (n) { return n[0]; });
-    if (chord.grow > 0.06) for (s = 2; s < 5; s++) if (own.indexOf((i + s) % 7) >= 0) return i + s;
-    return i + 2;
+  /* The note of a shape (0 to 6, and 7 more for each octave up), as [name,
+     pitch]. It bends to the chord being held: over d major an f is an f sharp,
+     and over c minor an e is an e flat. With the back
+     of the hand showing (`bend` is -1) it is a half step lower, unless the chord
+     has already made it flat. */
+  function melody(i, bend) {
+    var step = i % 7, d = 0;
+    if (chord.grow > 0.06) triad().forEach(function (n) { if (n[0] === step) d = off(step, n[1]); });
+    if (bend && d * bend <= 0) d += bend;
+    return [spell(step, STEPS[step] + d), 48 + 12 * Math.floor(i / 7) + STEPS[step] + d];
+  }
+
+  /* How far the head is tilted, from the line between the eyes. The finder sees
+     a small face poorly, and thinks it more upright than it is, so once found
+     the face is looked at close up and turned the right way (`view`): what is
+     left over is added to how far it was turned. What counts as upright follows
+     how the camera, or the head, is usually held. A tilt has to be plain to
+     count, and nearly undone to stop. */
+  var TILT = 15, UPRIGHT = 9, CLOSE = 192;
+  var close = doc.createElement('canvas'), cg = close.getContext('2d');
+  close.width = close.height = CLOSE;
+  var view = null;                    // the square of the picture looked at: its middle, side and turn
+
+  function watchHead(t, v) {
+    var r, best = null, a, b, x, k, cos, sin, now = win.performance.now(), was = head.bend, vw = v.videoWidth, vh = v.videoHeight;
+    if (!camera.face || t < head.next) return;
+    view = view || { x: vw / 2, y: vh / 2, side: Math.max(vw, vh), th: 0 };
+    k = CLOSE / view.side; cos = Math.cos(view.th); sin = Math.sin(view.th);
+    cg.setTransform(1, 0, 0, 1, 0, 0);
+    cg.fillStyle = 'rgb(128,128,128)';
+    cg.fillRect(0, 0, CLOSE, CLOSE);
+    cg.translate(CLOSE / 2, CLOSE / 2); cg.rotate(-view.th); cg.scale(k, k);
+    cg.drawImage(v, -view.x, -view.y, vw, vh);
+    try { r = camera.face.detectForVideo(close, now); } catch (e) { return; }
+    head.next = t + clamp((win.performance.now() - now) / 1000 * 5, 0.03, 0.15);      // less often on a slow phone
+    /* where a point of the close picture is in the whole one */
+    function back(q) {
+      var x = (q.x - 0.5) * CLOSE / k, y = (q.y - 0.5) * CLOSE / k;
+      return [view.x + x * cos - y * sin, view.y + x * sin + y * cos];
+    }
+    r.detections.forEach(function (d) { if (d.keypoints && d.keypoints.length > 1 && (!best || d.boundingBox.width > best.boundingBox.width)) best = d; });
+    if (best) {
+      a = back(best.keypoints[0]); b = back(best.keypoints[1]);
+      if (a[0] > b[0]) { x = a; a = b; b = x; }                   // `a` is on the left of the camera's plain picture: the person's right
+      x = Math.atan2(a[1] - b[1], b[0] - a[0]);
+      view = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + best.boundingBox.width / k * 0.15, side: clamp(best.boundingBox.width / k * 2.6, 60, Math.max(vw, vh)), th: clamp(-x, -0.9, 0.9) };
+      x *= 180 / Math.PI;
+      if (t - head.seen > 0.6) head.tilt = x;
+      else head.tilt += (x - head.tilt) * (1 - Math.exp(-(t - head.seen) / 0.045));
+      if (Math.abs(head.tilt - head.rest) < 7) head.rest = clamp(head.rest + (head.tilt - head.rest) * (1 - Math.exp(-clamp(t - head.seen, 0, 0.2) / 6)), -12, 12);
+      head.seen = t;
+      head.eyes = [a, b];
+      x = head.tilt - head.rest;
+      head.bend = Math.abs(x) > (head.bend && x * head.bend > 0 ? UPRIGHT : TILT) ? (x > 0 ? 1 : -1) : 0;
+    } else {
+      view = null;                    // look everywhere
+      if (t - head.seen > 0.5) { head.bend = 0; head.eyes = null; }                 // a hand passing in front of it is nothing
+    }
+    if (head.bend !== was) { head.since = t; head.used = -9; }
   }
 
   function look(t) {
     var v = camera.video, r, seen, z, k, ox, oy;
     if (camera.state !== 'on' || !v || v.readyState < 2 || v.currentTime === camera.last) return;
     camera.last = v.currentTime;
+    watchHead(t, v);
     try { r = camera.finder.detectForVideo(v, win.performance.now()); } catch (e) { return; }
     if (!camera.ready) { camera.ready = true; frameBox.classList.add('is-ready'); }               // the first look is a slow one: only now do hands play
     z = P.size();
@@ -492,7 +561,7 @@
     if (sign === h.raw) h.rawFor += dt; else { h.raw = sign; h.rawFor = 0; }
     /* a hand has to be there for a moment before it plays, and
        fingers do not all arrive at once: two on the way to four is not a two */
-    if (from === 'pointer' || (sign !== null && t - h.came > 0.2 && h.rawFor > (sign === 'keep' ? 0.2 : sign === 0 ? 0.09 : 0.065))) h.sign = sign;
+    if (from === 'pointer' || (sign !== null && t - h.came > 0.2 && h.rawFor > (sign === 'keep' ? 0.2 : sign === 0 || tone === 'piano' ? 0.09 : h === right ? 0.08 : 0.065))) h.sign = sign;
   }
 
   /* ─── the mouse, or a finger, instead of a camera ──────────────── */
@@ -501,8 +570,8 @@
      in use, a thumb resting on a phone would be playing chords.
      The right of the water is the right hand and the left the left. Pressing
      opens the hand and letting go closes it, except that a chord stays when
-     it is let go, so that one pointer can sing over it. A quick tap plants
-     the note, or stops the chord. */
+     it is let go, so that one pointer can sing over it. A quick tap on the right
+     sounds a note and plants it; on the left it starts a chord, or stops it. */
   var touches = {};
   (function wirePointers() {
     var c = P.canvas;
@@ -512,8 +581,8 @@
       var p = at(e), side = p[0] < P.size().W / 2 ? 'left' : 'right';
       try { c.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
       e.preventDefault();
+      touches[e.pointerId] = { side: side, x: p[0], y: p[1], at: P.now(), open: 0, over: side === 'left' && chord.grow > 0.06 };
       if (side === 'left') { chord.held = false; }
-      touches[e.pointerId] = { side: side, x: p[0], y: p[1], at: P.now(), open: 0 };
     });
     c.addEventListener('pointermove', function (e) {
       var f = touches[e.pointerId], p;
@@ -526,9 +595,18 @@
       delete touches[e.pointerId];
       tap = P.now() - f.at < 0.22;
       if (f.side === 'left') {
-        if (tap) chord.grow = 0; else { chord.held = true; done.held = true; }
+        if (tap && f.over) { chord.grow = 0; return; }
+        if (tap) {
+          chord.i = chord.settled = zone(f.y, 7, -1);
+          chord.minor = chord.wasMinor = MINOR[chord.i]; chord.oct = 1; chord.bend = chord.settledBend = 0;
+          chord.grow = 0.6; chord.since = P.now(); chord.hits++;
+          left.x = f.x; left.y = f.y;
+          chordDrops(1);
+        }
+        chord.held = done.held = true;
       } else if (tap) {
         plant(f.x, f.y, zone(f.y, 21, -1));
+        if (choir) chime(planted[planted.length - 1], choir.ac.currentTime + 0.01);
       }
     }
     c.addEventListener('pointerup', up);
@@ -539,7 +617,7 @@
     Object.keys(touches).forEach(function (id) {
       var f = touches[id], h = f.side === 'left' ? left : right;
       /* the first moment is kept closed, in case it is only a tap */
-      if (t - f.at > 0.16) f.open += (1 - f.open) * (1 - Math.exp(-dt / 0.55));
+      if (t - f.at > 0.16) f.open = Math.max(0.45, f.open + (1 - f.open) * (1 - Math.exp(-dt / 0.45)));
       var i = zone(f.y, h === left ? 7 : 21, f.i == null ? -1 : f.i);
       f.i = i;
       h.oct = h === left ? 1 : Math.floor(i / 7);
@@ -564,15 +642,44 @@
   /* a hand passes through other shapes on its way to touching thumb and
      finger, so what is kept is the last thing it showed for a while */
   function change(what, i, t) {
-    if (i === what.i) { if (t - what.since > 0.3) what.settled = i; return false; }
+    if (i === what.i) { if (t - what.since > 0.3) { what.settled = i; what.settledBend = what.bend; } return false; }
+    if (what.i === what.settled) what.left = t;
     what.i = i;
     what.since = t;
     return true;
   }
   function meant(what, t) { return t - what.since > 0.45 ? what.i : what.settled; }
+  function meantBend(what, t) { return t - what.since > 0.45 ? what.bend : what.settledBend; }
+
+  /* Sharp, flat or neither is read from the head as a chord begins, and
+     stays with it: the head may come up or sway. A shape left by mistake and
+     come back to at once is as it was. */
+  function latch(what, t) {
+    what.bend = !head.bend && what.i === what.settled && t - what.left < 0.3 ? what.settledBend : head.bend;
+    what.bentAt = t;
+    what.stale = head.used > 0 && t - head.used > 0.3;            // this tilt has been played already
+    if (head.bend && head.used < 0) head.used = t;
+    if (head.bend) done.bent = true;
+  }
+  /* sounded again, by a dip or by turning over, it keeps what it had, unless the head says otherwise */
+  function again(what, t) {
+    if (head.bend) what.bend = head.bend;
+    what.bentAt = t; what.stale = false;
+    if (head.bend && head.used < 0) head.used = t;
+  }
+  /* Head and hand are never quite together. A tilt that comes just after the
+     chord still counts, and so does one from the chord before that is only now
+     being undone. */
+  function follow(what, t) {
+    var age = t - what.bentAt;
+    if (head.bend === what.bend || !(head.bend ? age < 0.35 : what.stale && age < 0.22)) return false;
+    what.bend = head.bend;
+    if (head.bend) { if (head.used < 0) head.used = t; done.bent = true; }
+    return true;
+  }
 
   function gestures(t, dt) {
-    var soft = 1 - Math.exp(-dt / 0.09), s, i, grow = 0, bloom = 0, fell = false, sang = false;
+    var soft = 1 - Math.exp(-dt / 0.09), s, i, n, grow = 0, bloom = 0, fell = false, sang = false;
     [left, right].forEach(function (h) {
       h.now = t - h.seen < 0.28;
       if (!h.now) { h.sign = null; h.move = null; h.shake = 0; h.dips = 0; }
@@ -586,7 +693,9 @@
     if (s === 0) chord.held = false;
     else if (s === 'keep') {
       if (!chord.held && chord.grow > 0.06) {
+        s = meantBend(chord, t);
         chord.i = chord.settled = meant(chord, t);
+        chord.bend = chord.settledBend = s; chord.bentAt = -9;
         chord.held = done.held = true;
         chordDrops(0.5);
       }
@@ -597,16 +706,18 @@
         chord.oct = left.oct;
         chord.minor = left.back;
         if (step === MINOR_STEP && chord.minor) done.minor = true;
-        if (change(chord, s - 1, t)) { fell = true; done.chords++; }
+        if (change(chord, s - 1, t) || chord.grow < 0.03) { fell = true; latch(chord, t); chord.wasMinor = chord.minor; }
+        else follow(chord, t);
+        if (chord.since === t) done.chords++;
         grow = left.much;
       }
     } else if (left.now && !chord.held && chord.grow > 0.06) grow = left.much;
     if (grow > 0 && chord.grow < 0.03) fell = true;
-    if (grow > 0 && chord.minor !== chord.wasMinor) { chord.wasMinor = chord.minor; fell = true; }
+    if (grow > 0 && chord.minor !== chord.wasMinor) { chord.wasMinor = chord.minor; fell = true; again(chord, t); }
     /* a dip: strike it again, unless it has only just been struck */
-    if (left.dips && !fell && chord.grow > 0.06 && t - chord.since > 0.2) { fell = true; chord.struck = t; if (step === DIP_STEP) done.dipped = true; }
+    if (left.dips && !fell && chord.grow > 0.06 && t - chord.since > 0.2) { fell = true; chord.struck = t; again(chord, t); if (step === DIP_STEP) done.dipped = true; }
     left.dips = 0;
-    if (fell) chordDrops(1);
+    if (fell) { chord.hits++; chordDrops(1); }
     if (!chord.held) chord.grow += grow > 0 ? (grow - chord.grow) * soft : -Math.min(chord.grow, dt / 0.5);
 
     /* the right hand: which note, and how open the mouth is */
@@ -614,8 +725,7 @@
     if (s === 'keep') {
       if (!right.kept && voice.bloom > 0.04) {
         i = meant(voice, t);
-        plant(voice.x, voice.y, i);
-        if (duet > 0.5) plant(voice.x, voice.y, partner(i), 2);
+        plant(voice.x, voice.y, i, meantBend(voice, t));
       }
       right.kept = true;
     } else if (s === 0) right.kept = false;
@@ -624,19 +734,25 @@
       i = s - 1 + 7 * right.oct;
       if (step === 1 && s > 5 && i !== voice.i) done.thumbs++;
       if (step === 3 && Math.floor(i / 7) !== Math.floor(voice.i / 7)) done.octaves++;
-      if (change(voice, i, t) || voice.bloom < 0.02) { sang = true; done.notes++; }
+      if (change(voice, i, t) || voice.bloom < 0.02) {
+        if (voice.bloom > 0.04) voice.parted = t;             // one note from the next: see `sing`
+        sang = true; done.notes++;
+      }
+      /* turned over while it sings, it is another note */
+      n = right.from === 'camera' && right.back ? -1 : 0;
+      if (n !== voice.bend && !sang) { sang = true; voice.parted = voice.since = t; }
+      voice.bend = n;
+      if (n) done.flat = true;
       bloom = right.much;
       voice.x = right.x; voice.y = right.y;
       if (step === 2) { done.least = Math.min(done.least, bloom); done.most = Math.max(done.most, bloom); }
     } else if (right.now && voice.bloom > 0.04) bloom = right.much;       // between two shapes: go on singing
     if (right.dips && !sang && voice.bloom > 0.04 && t - voice.since > 0.2) { sang = true; voice.struck = t; if (step === DIP_STEP) done.dipped = true; }
     right.dips = 0;
-    duet = clamp(duet + (right.now && right.back && voice.bloom > 0.02 ? dt / 0.15 : -dt / 0.2), 0, 1);
-    if (duet > 0.9 && step === DUET_STEP) done.duet = true;
     i = left.now && right.now && left.from === 'camera' && right.from === 'camera' ? smooth((Math.abs(right.x - left.x) / P.size().W - 0.52) / 0.3) : 0;
     space += (i - space) * (1 - Math.exp(-dt / (i > space ? 0.25 : 0.9)));
     if (space > 0.5 && step === APART_STEP) done.apart = true;
-    if (sang) { letGo(); splash(voice.x, voice.y, melody(voice.i), 0.55 + 0.45 * right.much, 3, 0.3); }
+    if (sang) { voice.hits++; splash(voice.x, voice.y, melody(voice.i, voice.bend), 0.5 + 0.35 * right.much, 3, 0.4); }
     voice.bloom += bloom > 0 ? (bloom - voice.bloom) * soft : -Math.min(voice.bloom, dt / 0.16);
 
     /* two fists, for a moment: everything goes back to being empty */
@@ -648,8 +764,8 @@
   }
 
   /* leave a note on the water, to sing at this moment of every loop */
-  function plant(x, y, i, part) {                     // `part` 2 is the second voice's
-    var z = P.size(), living = planted.filter(function (f) { return !f.wilt; }), tries, near, a, t = P.now(), at = 0, note = melody(i);
+  function plant(x, y, i, bend) {
+    var z = P.size(), living = planted.filter(function (f) { return !f.wilt; }), tries, near, a, t = P.now(), at = 0, note = melody(i, bend);
     for (tries = 0; tries < 8; tries++) {
       near = living.filter(function (f) { return Math.hypot(f.x - x, f.y - y) < 74 * z.S; })[0];
       if (!near) break;
@@ -666,7 +782,6 @@
       x: clamp(x, z.W < 700 ? 50 : 110, z.W - (z.W < 700 ? 50 : 110)), y: clamp(y, 70, z.H - 90), midi: note[1], name: note[0], pig: note[1] % 12,
       next: at, heard: -9, born: t, wilt: 0, way: rnd(0, TAU)
     });
-    fish.forEach(function (q) { if (q.lead === (part || 1)) { q.lead = 0; q.home = planted[planted.length - 1]; } });    // the koi that sang it stays with it
     splash(x, y, note, 1, 4, 0.3);
     done.planted = true;
   }
@@ -684,76 +799,16 @@
     }
   }
 
-  /* ─── the koi of the right hand ─── */
-
-  /* `lead` is 1 for the koi of the note being sung, 2 for the second voice's */
-  function letGo(part) { fish.forEach(function (q) { if (q.lead && (!part || q.lead === part)) { q.lead = 0; q.off = P.now(); } }); }
-
-  /* a planted note's koi comes up to sing */
-  function surface(f) {
-    var at = f;
-    fish.forEach(function (q) { if (q.home === f) { q.sung = P.now(); at = { x: q.px, y: q.py }; } });
-    splash(at.x, at.y, [f.name, f.midi], 0.8, 4, 0.3);
-  }
-
-  /* two that sing together circle opposite ways */
-  function otherWay() { var q = fish.filter(function (f) { return f.lead === 1; })[0]; return q ? -q.way : 1; }
-
-  function moveFish(t, dt) {
-    var z = P.size();
-    [1, 2].forEach(function (part) {
-      var i = part === 1 ? voice.i : partner(voice.i), note = melody(i), mine = fish.filter(function (q) { return q.lead === part; })[0];
-      if (voice.bloom <= 0.02 || part === 2 && duet < 0.3) { letGo(part); return; }
-      if (mine && part === 2 && mine.name !== note[0]) { letGo(2); mine = null; }      // the chord changed under it
-      if (mine) return;
-      fish.push({
-        b: P.koi(note[1] % 12), name: note[0], lead: part, off: 0, home: null, born: t, sung: t,
-        long: [172, 146, 122][Math.min(2, Math.floor(i / 7))] * z.S, len: 0, open: 0.6, px: voice.x, py: voice.y,
-        th: rnd(0, TAU), phase: rnd(0, TAU), way: part === 2 ? otherWay() : Math.random() < 0.5 ? 1 : -1, curve: rnd(-0.2, 0.2)
-      });
-      if (fish.length > 16) fish.shift();
-    });
-    fish = fish.filter(function (q) {
-      if (q.home && q.home.wilt && !q.off) q.off = t;
-      return !q.off || t - q.off < 7 && q.px > -200 && q.px < z.W + 200 && q.py > -200 && q.py < z.H + 200;
-    });
-    fish.forEach(function (q) {
-      var to = q.lead ? { x: clamp(voice.x, Math.min(170 * z.S, z.W * 0.24), z.W - Math.min(170 * z.S, z.W * 0.24)), y: clamp(voice.y, 150 * z.S, z.H - 170 * z.S) } : q.home, dart = Math.exp(-(t - (q.off || q.sung)) / 0.6), pace, want, far, r, turn;
-      if (q.lead) q.open += (0.6 + 0.4 * voice.bloom - q.open) * (1 - Math.exp(-dt / 0.2));    // it grows as the voice opens
-      q.len = q.long * q.open * (q.home ? 0.86 : 1) * (0.55 + 0.45 * smooth((t - q.born) / 0.4));
-      if (to && !q.off) {
-        /* round and round it, a body's length across; straight for it when it has moved away */
-        r = q.long * (q.lead === 2 ? 0.78 : 0.5);
-        far = Math.hypot(q.px - to.x, q.py - to.y);
-        want = Math.atan2(q.py - to.y, q.px - to.x) + q.way * (Math.PI / 2 + clamp((far - r) / r, -1, 1) * 1.3);
-        turn = Math.atan2(Math.sin(want - q.th), Math.cos(want - q.th));
-        q.th += clamp(turn * 6, -4.5, 4.5) * dt;
-        pace = q.len * (0.55 + 0.7 * dart + clamp((far - r * 1.6) / r, 0, 3.5));
-      } else {
-        want = Math.atan2(z.H * 0.5 - q.py, z.W * 0.5 - q.px) - q.th;
-        if (q.off && t - q.off < 1.6) q.th += Math.atan2(Math.sin(want), Math.cos(want)) * 1.5 * dt;
-        q.th += (q.curve + 0.12 * Math.sin(t * 0.7 + q.phase)) * dt;
-        pace = q.len * (0.28 + 1.1 * dart);
-      }
-      q.px += Math.cos(q.th) * pace * dt;
-      q.py += Math.sin(q.th) * pace * dt;
-      q.phase += (3 + 5 * Math.min(3, pace / q.len) + (q.lead ? 16 * (right.wave || 0) : 0)) * dt;
-      /* its tail stirs the water */
-      if (pool) pool.press(q.px - Math.cos(q.th) * q.len * 0.4, q.py - Math.sin(q.th) * q.len * 0.4, 8 * z.S, 0.32 * Math.sin(q.phase) * Math.min(1.4, pace / q.len));
-    });
-  }
-  function seen(q, t) { return shown * smooth((t - q.born) / 0.25) * (q.off ? 1 - smooth((t - q.off - 3.5) / 3.5) : 1); }
-  function drawFish(t) {
-    fish.forEach(function (q) { P.swim(q, seen(q, t), ctx, scale || P.size().DPR); });
-    plain();
-  }
-  /* its name swims beside it, on the side nearer the top of the page */
-  function nameFish(t) {
-    fish.forEach(function (q) {
-      var x = Math.sin(q.th), y = -Math.cos(q.th);
-      if (y > 0) { x = -x; y = -y; }
-      label(q.name, q.px + x * q.len * 0.24, q.py + y * q.len * 0.24, (q.lead ? 0.9 : 0.6) * seen(q, t), q.lead ? 15 : 12);
-    });
+  /* The brush: the note's colour let in along the way the hand has come, so that
+     a quick stroke has no gaps. It is wider the more the voice opens. */
+  var wet = null;                     // where it last touched
+  function brush(dt, col) {
+    var z = P.size(), wide = clamp(z.W / 1000, 0.5, 1.15), r = (24 + 34 * voice.bloom) * wide, from = wet || [voice.x, voice.y];
+    var far = Math.hypot(voice.x - from[0], voice.y - from[1]), n = clamp(Math.ceil(far / (r * 0.7)), 1, 6), i;
+    for (i = 1; i <= n; i++) {
+      pool.ink(from[0] + (voice.x - from[0]) * i / n, from[1] + (voice.y - from[1]) * i / n, r, (dt * 3.6 + far / r * 0.75) / n * (0.4 + 0.6 * voice.bloom) * ringing(voice), col);
+    }
+    wet = [voice.x, voice.y];
   }
 
   /* where each voice of the chord is: round the hand, turning slowly, with the low one at the middle */
@@ -771,7 +826,70 @@
     }
   }
 
-  /* ─── the choir ────────────────────────────────────────────────── */
+  /* ─── what sings: the default, a piano or strings ──────────────────── */
+
+  /* The default, a hum that opens to an "ah", and the strings are the same
+     voices through another body: a mouth, or a bow and a box of wood. The piano is struck and rings away.
+     music.html?sound=hands&with=strings opens on one of them. */
+  var TONES = ['default', 'piano', 'strings'], tone = 'default', tones = null;
+  (function () {
+    var m = /[?&]with=([a-z]+)/i.exec(win.location.search);
+    if (m && TONES.indexOf(m[1].toLowerCase()) >= 0) tone = m[1].toLowerCase();
+  })();
+
+  function setTone(name) {
+    var u, i;
+    tone = name;
+    for (i = 0; tones && i < tones.children.length; i++) if (tones.children[i].value) tones.children[i].setAttribute('aria-pressed', tones.children[i].value === tone ? 'true' : 'false');
+    try {
+      u = new URL(win.location.href);
+      if ((u.searchParams.get('with') || TONES[0]) === tone) return;
+      if (tone === TONES[0]) u.searchParams.delete('with'); else u.searchParams.set('with', tone);
+      win.history.replaceState(win.history.state, '', u.href);
+    } catch (e) { /* the address stays as it was */ }
+  }
+  /* they sit where the octaves are for the keys */
+  function openTones() {
+    var bar = doc.querySelector('.keys-bar');
+    if (tones || !bar) return;
+    tones = doc.createElement('div');
+    tones.className = 'keys-tones';
+    tones.setAttribute('role', 'group');
+    tones.setAttribute('aria-label', 'what your hands play');
+    tones.appendChild(doc.createElement('span')).textContent = 'with';
+    TONES.forEach(function (name) {
+      var b = tones.appendChild(doc.createElement('button'));
+      b.type = 'button'; b.value = b.textContent = name;
+    });
+    tones.addEventListener('click', function (e) { if (e.target && e.target.value) { setTone(e.target.value); e.target.blur(); } });
+    bar.appendChild(tones);
+    setTone(tone);
+  }
+
+  /* a piano's note is dying away from the moment it is struck, and so are its rings */
+  function ringing(what) { return tone === 'piano' ? 0.2 + 0.8 * Math.exp(-(P.now() - what.rang) / 1.8) : 1; }
+
+  /* The piano. `want` is the pitch this string should be sounding, or 0; it is
+     struck when that changes, and when the hand strikes again (`hits`). */
+  function key(name, what, want, loud, pan, late) {
+    var c = choir, k = c.keys[name], now = c.ac.currentTime, hand = what === voice ? right : left, roll = hand.now && hand.wave > 0.4;
+    if (!want) { if (k) { k.damp(0.18); delete c.keys[name]; } return; }
+    if (k && k.midi === want && k.hits === what.hits && !(roll && now - k.at > 0.12)) return;
+    if (k) k.damp(k.midi === want ? 0.05 : what === voice ? 0.4 : 0.16);                 // the tune is left to ring a little
+    if (roll && k && k.midi === want && k.hits === what.hits) loud *= 0.55;
+    else what.rang = P.now();
+    k = P.play(want, pan, loud, c.out, now + late);
+    if (!k) return;
+    k.midi = want; k.hits = what.hits; k.at = now;
+    c.keys[name] = k;
+  }
+  function pianist() {
+    var n = tone === 'piano' ? voices() : 0, v, sung = tone === 'piano' && voice.bloom > 0.04;
+    for (v = 0; v < VOICES; v++) key('v' + v, chord, n - v > (choir.keys['v' + v] ? 0.2 : 0.6) ? harmony(v)[1] : 0, 0.55 * LOUD[v], PANS[v], v === 3 ? 0 : 0.012 + v * 0.016);
+    key('lead', voice, sung ? melody(voice.i, voice.bend)[1] : 0, 0.75 + 0.5 * right.much, 0, 0);
+  }
+
+  /* ─── the voices ────────────────────────────────────────────────── */
 
   /* Every voice is a pair of buzzing strings, a hair apart, with a waver of
      its own. They all go through one mouth, which opens from a hum to an "ah"
@@ -779,12 +897,12 @@
      a door that opens (`chest`); the vowel is four resonances laid over that,
      and they are kept faint, because a strong one picks out overtones that are
      not in the chord. */
-  var choir = null, LOUDNESS = 1.5;
+  var choir = null, LOUDNESS = 1.5, BOWED = 0.34;
   /* [where the resonance is, how loud], closed and open */
   var OO = [[330, 0.1], [820, 0.05], [2300, 0.02], [3300, 0.01]];
-  var AH = [[760, 0.2], [1240, 0.12], [2650, 0.1], [3500, 0.06]];
+  var AH = [[760, 0.3], [1240, 0.22], [2650, 0.17], [3500, 0.1]];
   var SHARPNESS = [1.6, 2.6, 5, 6];
-  var DOOR = [380, 1500];             // the chest, closed and open
+  var DOOR = [560, 1400];             // the chest, closed and open
 
   function hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
@@ -834,6 +952,23 @@
     return s;
   }
 
+  /* One voice is made many: the same sound again from either side and the middle,
+     each a little late and drifting, as no two people or bows keep together. */
+  function crowd(c) {
+    var ac = c.ac;
+    c.loud.connect(gain(ac, 0.62, c.out));
+    c.drift = [[0.013, 0.61, 0.0016, -0.7], [0.021, 0.43, 0.0022, 0.7], [0.029, 0.83, 0.0012, 0.1]].map(function (v) {
+      var d = ac.createDelay(0.1), o = ac.createOscillator();
+      d.delayTime.value = v[0];
+      o.frequency.value = v[1];
+      o.connect(gain(ac, v[2], d.delayTime));
+      o.start();
+      c.loud.connect(d);
+      d.connect(gain(ac, 0.5, panner(ac, v[3], c.out)));
+      return o;
+    });
+  }
+
   function openChoir() {
     var ac = P.audio(), c, i, d, lp, len, noise, b;
     if (!ac || choir) return;
@@ -853,12 +988,21 @@
     d.connect(P.bus());
     c.echo = d;
 
-    c.loud = gain(ac, LOUDNESS, c.out);
+    c.loud = gain(ac, LOUDNESS);
+    crowd(c);
     c.mouth = mouth(ac, c.loud, OO);
-    c.all = gain(ac, 1, c.mouth.input);        // every voice, before the mouth
+    c.all = gain(ac, 1);                       // every voice, before the mouth or the bow
+    c.sung = gain(ac, tone === 'default' ? 1 : 0, c.mouth.input);
+    c.all.connect(c.sung);
+    c.bow = filter(ac, 'lowpass', 1600, 0.4, gain(ac, BOWED, c.loud));
+    c.wood = [[290, 1.2, 3], [560, 1.4, 2.5], [1300, 1, -4], [2700, 1.2, 4]].reduce(function (to, w) {
+      var b = filter(ac, 'peaking', w[0], w[1], to); b.gain.value = w[2]; return b;
+    }, c.bow);
+    c.bowed = gain(ac, tone === 'strings' ? 1 : 0, filter(ac, 'highpass', 110, 0.5, c.wood));
+    c.all.connect(c.bowed);
+    c.keys = {};
 
     c.lead = singer(ac, melody(voice.i)[1], 0, c.all);
-    c.second = singer(ac, melody(partner(voice.i))[1], 0.3, c.all);
     c.rest = [];
     for (i = 0; i < VOICES; i++) c.rest.push(singer(ac, harmony(i)[1], PANS[i], c.all));
 
@@ -887,8 +1031,9 @@
     c.out.gain.cancelScheduledValues(c.ac.currentTime);
     c.out.gain.setTargetAtTime(0, c.ac.currentTime, 0.15);
     win.setTimeout(function () {
-      c.rest.concat(c.lead, c.second).forEach(function (s) { s.osc.forEach(function (o) { o.stop(); }); });
+      c.rest.concat(c.lead).forEach(function (s) { s.osc.forEach(function (o) { o.stop(); }); });
       c.noise.stop();
+      c.drift.forEach(function (o) { o.stop(); });
       c.out.disconnect();
       c.echo.disconnect();
     }, 1500);
@@ -943,17 +1088,24 @@
     return e < 0.06 ? 0.08 : 1 + 0.45 * Math.exp(-(e - 0.06) / 0.22);
   }
 
+  /* A new note in a tune: a catch of breath, or the bow lifted, while the pitch
+     moves, then a start of its own. Without it one slides into the next. */
+  var PART = 0.05;
+  function part() {
+    var e = P.now() - (voice.parted == null ? -9 : voice.parted);
+    return e < PART ? 0.04 : 1 + 0.3 * Math.exp(-(e - PART) / 0.16);
+  }
+
   function sing() {
-    var c = choir, now, open, k, k2, bloom, n, hit, wave;
+    var c = choir, now, open, k, quick, bloom, n, hit, wave, bow = tone === 'strings', slow = bow ? 2.2 : 1, sus = tone === 'piano' ? 0 : 1;
     if (!c) return;
     now = c.ac.currentTime;
     function to(param, v, quick) { param.setTargetAtTime(v, now, quick); }
 
     bloom = voice.bloom < 0.04 ? 0 : voice.bloom;
-    open = smooth(bloom);
+    open = Math.max(smooth(bloom), 0.5 * clamp(voices() / 3, 0, 1));       // chords alone are half open, or small speakers lose them
     /* a high note needs its mouth open around it, or it has nothing to ring in */
-    k = hz(melody(voice.i)[1]);
-    k2 = hz(melody(partner(voice.i))[1]);
+    k = hz(melody(voice.i, voice.bend)[1]);
     c.mouth.f.forEach(function (f, i) {
       var at = OO[i][0] + (AH[i][0] - OO[i][0]) * open;
       if (i === 0) at = Math.max(at, k * 0.95);
@@ -961,13 +1113,21 @@
       to(f[1].gain, OO[i][1] + (AH[i][1] - OO[i][1]) * open, 0.05);
     });
 
+    pianist();
+    to(c.sung.gain, tone === 'default' ? 1 : 0, 0.08);
+    to(c.bowed.gain, bow ? 1 : 0, 0.08);
+    to(c.bow.frequency, Math.max(1300 + 3400 * open, k * 2), 0.09);        // leaning out is more bow
+    /* a section is further apart than a singer is from himself */
+    [c.lead].concat(c.rest).forEach(function (s, i) {
+      s.osc.slice(0, 2).forEach(function (o, j) { to(o.detune, (j ? 1 : -1) * (bow ? 6 + i : 4), 0.1); });
+    });
     to(c.mouth.chest.frequency, Math.max(DOOR[0] + (DOOR[1] - DOOR[0]) * open, k * 1.2), 0.05);
-    c.lead.osc.slice(0, 2).forEach(function (o) { to(o.frequency, k, 0.028); });
-    c.second.osc.slice(0, 2).forEach(function (o) { to(o.frequency, k2, 0.035); });
-    hit = strike(voice.struck);
-    to(c.lead.out.gain, 0.34 * Math.pow(bloom, 0.8) * hit, hit < 1 ? 0.012 : 0.045);
-    to(c.second.out.gain, 0.24 * Math.pow(bloom, 0.8) * duet * hit, hit < 1 ? 0.012 : 0.06);
-    [c.lead, c.second].forEach(function (s) { to(s.depth.gain, 5 + 45 * (right.wave || 0), 0.05); });
+    hit = part();
+    quick = hit < 1 ? 0.01 : 0.028;                 // the pitch moves while it cannot be heard to
+    c.lead.osc.slice(0, 2).forEach(function (o) { to(o.frequency, k, quick); });
+    hit = Math.min(hit, 1) * Math.max(strike(voice.struck), hit);
+    to(c.lead.out.gain, sus * 0.34 * Math.pow(bloom, 0.8) * hit, hit < 1 ? 0.012 : hit > 1.08 ? 0.03 : 0.045 * slow);
+    to(c.lead.depth.gain, (bow ? 9 : 5) + 45 * (right.wave || 0), 0.05);
     to(c.wet.gain, 0.15 + 0.4 * space, 0.1);
     to(c.again.gain, 0.28 + 0.27 * space, 0.1);
 
@@ -980,9 +1140,9 @@
       /* each a little later than the last into a new chord, as people are */
       s.osc.slice(0, 2).forEach(function (o) { to(o.frequency, hz(harmony(i)[1]), 0.03 + i * 0.012); });
       /* they hum under a closed mouth and sing with an open one */
-      to(s.out.gain, up * LOUD[i] * (0.13 + 0.05 * open) * hit * (1 - 0.65 * wave), hit < 1 ? 0.012 : left.wave > 0.1 ? 0.02 : 0.07);
+      to(s.out.gain, sus * up * LOUD[i] * (0.13 + 0.05 * open) * hit * (1 - 0.65 * wave), hit < 1 ? 0.012 : left.wave > 0.1 ? 0.02 : 0.07 * slow);
     });
-    to(c.air.gain, 0.012 * open + 0.004 * clamp(n, 0, 1), 0.06);
+    to(c.air.gain, sus * (bow ? 0.3 : 1) * (0.012 * open + 0.004 * clamp(n, 0, 1)), 0.06);
 
     /* the garden: each planted note, a moment before it is due */
     planted.forEach(function (f) {
@@ -994,14 +1154,16 @@
         f.due = P.now() + f.next - now;
         f.next += LOOP;
       }
-      if (f.due && P.now() >= f.due) { f.heard = f.due; f.due = 0; surface(f); }
+      if (f.due && P.now() >= f.due) { f.heard = f.due; f.due = 0; splash(f.x, f.y, [f.name, f.midi], 0.7, 4, 0.8); }
     });
   }
 
   function chime(f, t) {
-    var c = choir, s = singer(c.ac, f.midi, clamp((f.x / P.size().W - 0.5) * 1.5, -0.8, 0.8), c.garden.input);
+    var c = choir, pan = clamp((f.x / P.size().W - 0.5) * 1.5, -0.8, 0.8), s;
+    if (tone === 'piano') { P.play(f.midi, pan, 0.8, c.out, t); return; }
+    s = singer(c.ac, f.midi, pan, tone === 'strings' ? c.wood : c.garden.input);
     s.out.gain.setValueAtTime(0, t);
-    s.out.gain.linearRampToValueAtTime(0.2, t + 0.05);
+    s.out.gain.linearRampToValueAtTime(tone === 'strings' ? 0.55 : 0.32, t + 0.05);
     s.out.gain.setTargetAtTime(0, t + 0.12, 0.42);
     s.osc.forEach(function (o) { o.stop(t + 3); });
     s.osc[0].onended = function () { s.out.disconnect(); };
@@ -1053,17 +1215,17 @@
       own = clamp(n - v, 0, 1);
       if (own < 0.02) continue;
       p = place(v); note = harmony(v);
-      if (pool) pool.hum('v' + v, p[0], p[1], own * (0.34 + 0.16 * voice.bloom), note[1], P.PIGMENTS[note[1] % 12]);
+      if (pool) pool.hum('v' + v, p[0], p[1], own * (0.34 + 0.16 * voice.bloom) * ringing(chord), note[1], P.PIGMENTS[note[1] % 12]);
       label(note[0], p[0], p[1] - 24 * S, 0.62 * own * shown, 12);
     }
     if (voice.bloom > 0.02) {
-      note = melody(voice.i);
-      if (pool) pool.hum('lead', voice.x, voice.y, 0.35 + 0.65 * voice.bloom, note[1], P.PIGMENTS[note[1] % 12], 0.3);
-      if (pool && duet > 0.1) {
-        note = melody(partner(voice.i));
-        pool.hum('duet', voice.x + 70 * S, voice.y - 40 * S, duet * (0.3 + 0.5 * voice.bloom), note[1], P.PIGMENTS[note[1] % 12], 0.3);
+      note = melody(voice.i, voice.bend);
+      if (pool) {
+        pool.hum('lead', voice.x, voice.y, (0.35 + 0.65 * voice.bloom) * ringing(voice), note[1], P.PIGMENTS[note[1] % 12], 0);
+        brush(dt, P.PIGMENTS[note[1] % 12]);
       }
-    }
+      label(note[0], clamp(voice.x, 14, P.size().W - 14), Math.max(14, voice.y - 30 * S), 0.9 * shown * clamp(voice.bloom * 4, 0, 1), 15);
+    } else wet = null;
     /* a hand moving through the water leaves a wake, whatever it is showing */
     [left, right].forEach(function (h) {
       var q = h.pts && h.from === 'camera' ? h.pts[9] : [h.x, h.y], far;
@@ -1087,13 +1249,16 @@
     planted.forEach(function (f) {
       f.x += Math.cos(f.way + t * 0.05) * 2.4 * dtOf;      // it drifts, barely
       f.y += Math.sin(f.way + t * 0.05) * 2.4 * dtOf;
+      var a = shown * (f.wilt ? 1 - smooth((t - f.wilt) / 1.2) : smooth((t - f.born) / 0.4));
+      if (pool) pool.ink(f.x, f.y, 24 * P.size().S, 0.35 * dtOf * a, P.PIGMENTS[f.pig]);
+      label(f.name, f.x, f.y - 22 * P.size().S, a * (0.5 + 0.4 * Math.exp(-Math.max(0, t - f.heard) / 0.8)), 12);
     });
   }
   var dtOf = 0;
 
-  /* What lies under the surface: the pond's floor, the hands, and the koi over them. */
+  /* What lies under the surface: the pond's floor, and the hands. */
   var floor = null;
-  function drawUnder(t) {
+  function drawUnder() {
     var z = P.size(), u = pool.under, g = P.ground();
     if (!floor || floor.of !== g || floor.width !== u.width) {
       floor = doc.createElement('canvas');
@@ -1104,7 +1269,6 @@
     plain();
     ctx.drawImage(floor, 0, 0, z.W, z.H);
     drawHands();
-    drawFish(t);
     ctx = above; scale = 0;
   }
   function drawHands() {
@@ -1193,7 +1357,9 @@
   /* what each shape is: the chords down the left edge, the notes down the
      right, one at the bottom and seven at the top, with the octave under them */
   var OCTAVES = ['low', 'middle', 'high'];
-  function chordName() { return LETTERS[chord.i] + (chord.minor ? 'm' : ''); }
+  function chordName() { return harmony(3)[0] + (chord.minor ? 'm' : ''); }
+  function turned() { return right.now && right.from === 'camera' && right.back ? -1 : 0; }
+  function tilted(i) { return spell(i, STEPS[i] + head.bend); }
   function drawEdges(a) {
     var z = P.size(), x = z.W < 700 ? 16 : 32, gap = clamp(z.H * 0.032, 21, 30), hi = Math.floor(voice.i / 7), i, j, y, now;
     ctx.textAlign = 'center';
@@ -1202,18 +1368,18 @@
       y = z.H * 0.38 + (2.5 - i) * gap;
       now = chord.i === i && chord.grow > 0.06;
       label(String(i + 1), x, y, a * (now ? 0.7 : 0.3), 11);
-      label(now ? chordName() : LETTERS[i], x + 22, y, a * (now ? 1 : 0.5), now ? 17 : 13);
+      label(now ? chordName() : tilted(i), x + 22, y, a * (now ? 1 : 0.5), now ? 17 : 13);
       j = i + hi * 7;
       now = voice.i === j && voice.bloom > 0.04;
       label(String(i + 1), z.W - x, y, a * (now ? 0.7 : 0.3), 11);
-      label(melody(j)[0], z.W - x - 22, y, a * (now ? 1 : 0.5), now ? 17 : 13);
+      label(melody(j, now ? voice.bend : turned())[0], z.W - x - 22, y, a * (now ? 1 : 0.5), now ? 17 : 13);
     }
     y = z.H * 0.38 + 3.6 * gap;
     label(chord.held ? 'kept' : OCTAVES[chord.oct], x + 12, y, a * (chord.held ? 0.8 : 0.45), 11);
     label(OCTAVES[hi], z.W - x - 12, y, a * 0.45, 11);
     /* which side of each hand is showing */
     if (chord.grow > 0.06) label(chord.minor ? 'minor' : 'major', x + 12, y + 17, a * 0.8, 11);
-    if (duet > 0.05) label('duet', z.W - x - 12, y + 17, a * 0.8 * duet, 11);
+    if (turned()) label('flat', z.W - x - 12, y + 17, a * 0.8, 11);
     plain();
   }
 
@@ -1232,7 +1398,7 @@
      taken to mean beside the wrist). `p` is where its points are, `k` how large to draw. */
   function mapHand(g, p, hand, k) {
     var sign = hand.sign, n = sign > 0 ? sign : 0;
-    var pig = P.PIGMENTS[hand === left ? STEPS[chord.i] : melody(voice.i)[1] % 12];
+    var pig = P.PIGMENTS[hand === left ? triad()[0][1] : melody(voice.i, voice.bend)[1] % 12];
     g.lineJoin = g.lineCap = 'round';
     [['rgba(60,58,57,0.45)', 3.4], ['rgba(253,250,243,0.95)', 1.7]].forEach(function (pen) {
       g.strokeStyle = pen[0]; g.lineWidth = pen[1] * k;
@@ -1252,7 +1418,7 @@
   }
   function nameHand(g, p, hand, k, w, h) {
     var sign = hand.sign, n = sign > 0 ? sign : 0, x, y;
-    var text = sign === 'keep' ? 'keep' : sign === 0 ? 'rest' : n ? n + ' · ' + (hand === left ? LETTERS[n - 1] + (hand.back ? ' minor' : ' major') : melody(n - 1)[0] + (hand.back ? ' duet' : '')) : '';
+    var text = sign === 'keep' ? 'keep' : sign === 0 ? 'rest' : n ? n + ' · ' + (hand === left ? (chord.i === n - 1 ? harmony(3)[0] : tilted(n - 1)) + (hand.back ? ' minor' : ' major') : melody(n - 1, hand.back ? -1 : 0)[0]) : '';
     if (!text) return;
     g.font = '500 ' + Math.round(12 * Math.min(k, 1.5)) + 'px ' + P.FONT;
     g.textAlign = 'center';
@@ -1264,6 +1430,27 @@
     g.strokeText(text, x, y);
     g.fillStyle = 'rgb(60,58,57)';
     g.fillText(text, x, y);
+  }
+
+  /* a short line over the head, tilted as it is, and what that asks for */
+  function drawTilt(ox, oy, vw, k, w, h) {
+    var e = head.eyes, a, b, mx, my, dx, dy, u = Math.min(1.5, w / 240), text = head.bend > 0 ? 'sharp' : 'flat', x, y;
+    if (!e) return;
+    a = [ox + (vw - e[0][0]) * k, oy + e[0][1] * k]; b = [ox + (vw - e[1][0]) * k, oy + e[1][1] * k];
+    dx = (a[0] - b[0]) * 0.8; dy = (a[1] - b[1]) * 0.8;           // from the person's left eye to the right, left to right in a mirror
+    mx = (a[0] + b[0]) / 2 + dy * 2; my = (a[1] + b[1]) / 2 - dx * 2;
+    mg.lineCap = 'round';
+    [['rgba(60,58,57,0.4)', 3], ['rgba(253,250,243,' + (head.bend ? 1 : 0.75) + ')', 1.6]].forEach(function (pen) {
+      mg.strokeStyle = pen[0]; mg.lineWidth = pen[1] * u;
+      mg.beginPath(); mg.moveTo(mx - dx, my - dy); mg.lineTo(mx + dx, my + dy); mg.stroke();
+    });
+    if (!head.bend) return;
+    mg.font = '500 ' + Math.round(12 * u) + 'px ' + P.FONT;
+    mg.textAlign = 'center'; mg.textBaseline = 'middle';
+    x = clamp(mx + dy * 0.6, 24, w - 24); y = clamp(my - Math.abs(dy) - 9 * u, 11, h - 12);
+    mg.lineWidth = 4; mg.strokeStyle = 'rgba(253,250,243,0.9)'; mg.fillStyle = 'rgb(60,58,57)';
+    mg.strokeText(text, x, y);
+    mg.fillText(text, x, y);
   }
 
   function drawPicture(seen) {
@@ -1290,6 +1477,7 @@
       mapHand(mg, p, s.hand, w / 240);
       nameHand(mg, p, s.hand, w / 240, w, h);
     });
+    drawTilt(ox, oy, v.videoWidth, k, w, h);
   }
 
   /* ─── once a frame ─────────────────────────────────────────────── */
@@ -1309,7 +1497,7 @@
     dt = dt || 1 / 60;
     shown = clamp(shown + (on ? dt / 0.8 : -dt / 0.8), 0, 1);
     if (!on) P.covered = false;
-    if (!on && shown <= 0) { planted = []; fish = []; drops = []; falling = []; rings = []; if (pool) pool.canvas.style.display = 'none'; return false; }
+    if (!on && shown <= 0) { planted = []; drops = []; falling = []; rings = []; if (pool) pool.canvas.style.display = 'none'; return false; }
     if (on) {
       look(t);
       feel(t, dt);
@@ -1322,11 +1510,9 @@
     P.over(true);                       // the pen, onto the sheet above the water
     dtOf = dt;
     if (pool === null) openPool();
-    moveFish(t, dt);
-    if (pool && pool.ready()) drawUnder(t); else { drawHands(); drawFish(t); }
+    if (pool && pool.ready()) drawUnder(); else drawHands();
     drawEdges(shown);
     touch(t, dt);
-    nameFish(t);
     drawDrops(t);
     if (pool) {
       pool.canvas.style.display = '';
@@ -1371,6 +1557,7 @@
     if ((m === 'hands') === on) return;
     on = !on;
     if (on) {
+      openTones();
       afresh();
       begun = false;
       fetchEarly();

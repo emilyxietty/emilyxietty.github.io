@@ -99,12 +99,14 @@
     '  vec2 uv = (p - v * dt) / size;',
     '  vec4 d = texture(was, uv);',
     '  vec4 near = texture(was, uv + vec2(px.x, 0.0)) + texture(was, uv - vec2(px.x, 0.0)) + texture(was, uv + vec2(0.0, px.y)) + texture(was, uv - vec2(0.0, px.y));',
-    '  d = mix(d, near * 0.25, 0.05) * exp(-dt / 3.4);',
+    '  d = mix(d, near * 0.25, 0.05) * exp(-dt / 1.9);',      // gone in a few seconds, before it can pile up
+    '  d *= max(0.0, 1.0 - 0.02 * dt / max(d.a, 0.02));',       // and the last thin veil of it sooner still
     '  for (int n = 0; n < count; n++) {',
     '    vec2 q = (p - at[n].xy) / at[n].z;',
     '    float r = length(q) * (1.0 + 0.55 * noise(p / (at[n].z * 0.8) + at[n].xy + t));',
     '    float a = at[n].w * exp(-r * r);',
-    '    d += vec4(tint[n], 1.0) * a;',
+    /* new colour pushes the old aside: mixed half and half, two notes make mud */
+    '    d = d * (1.0 - min(0.8, a * 2.2)) + vec4(tint[n], 1.0) * a;',
     '  }',
     '  o = min(d, vec4(3.0));',
     '}'
@@ -181,7 +183,7 @@
   P.openWater = function () {
     var c = document.createElement('canvas'), gl = null, ok = false, made = {}, wave, dye, cur = { wave: 0, dye: 0 }, pic, gw = 0, gh = 0, W = 0, H = 0, px = 1;
     var under = document.createElement('canvas'), self = { canvas: c, under: under, scale: 1 }, wide = 1;
-    var hits = [], hums = {}, presses = [], opening = [], owed = 0;
+    var hits = [], hums = {}, presses = [], inks = [], opening = [], owed = 0;
     var at = new Float32Array(MOST * 4), tints = new Float32Array(MOST * 3), blooms = new Float32Array(BLOOMS * 4);
     try { gl = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
     if (!gl) return null;
@@ -271,6 +273,8 @@
       q.x = x; q.y = y; q.want = loud; q.tint = holds(col); q.much = much == null ? 1 : much;
       q.long = 88 * Math.pow(2, -(midi - 40) / 24);      // from crest to crest
     };
+    /* a touch of colour and nothing else, for one frame: a brush */
+    self.ink = function (x, y, r, much, col) { if (inks.length < 14) inks.push([x, y, r, much, holds(col)]); };
     self.press = function (x, y, r, hard) { if (presses.length < 10) presses.push([x, y, r, hard]); };
 
     function ripple() {
@@ -301,12 +305,14 @@
         if (h.much > 0 && h.left > 0) { add(h.x, h.y, h.r * 3.6 * wide, h.much * Math.min(dt, h.left) / 0.16, h.tint); h.left -= dt; }
       });
       hits = hits.filter(function (h) { return h.age < 0.09 || h.much > 0 && h.left > 0; });
+      inks.forEach(function (q) { add(q[0], q[1], q[2], q[3], q[4]); });
+      inks = [];
       for (k in hums) {
         var q = hums[k];
         q.loud += (q.want - q.loud) * (1 - Math.exp(-dt / 0.12));
         q.want = 0;
-        if (q.loud > 0.02) add(q.x, q.y, 62 * wide, q.loud * q.much * dt * 0.42, q.tint);
-        else delete hums[k];
+        if (q.loud > 0.02 && q.much > 0) add(q.x, q.y, 62 * wide, q.loud * q.much * dt * 0.7, q.tint);
+        if (q.loud <= 0.02) delete hums[k];
       }
       opening.forEach(function (b) { b.age += dt; });
       opening = opening.filter(function (b) { return b.age < 1.6; });

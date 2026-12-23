@@ -74,19 +74,25 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     (it borrows the water, pen and sound through `window.Pond`): the
     shape of each hand is c to b (one to five fingers, thumb and little
     finger, thumb and first finger), a note on the right and a chord on the
-    left, whose palm is major and back minor (the right hand's back is a duet);
+    left, whose palm is major and back minor (the right hand's back is a flat);
     a quick dip sounds it again, a shake wavers it, hands far apart echo; leaning a
     hand outward opens the voice or adds voices to the chord, thumb
     to finger plants the note or holds the chord, a fist rests, two fists
-    clear, and a hand's height is its octave (low, middle, high). The camera
-    picture in the corner shows how the hands are read. Hands
+    clear, and a hand's height is its octave (low, middle, high). Tilting the
+    head makes the next chord sharp (right) or flat (left): `watchHead` reads
+    it, and `latch` gives it to a chord as it begins, so the head can come up or
+    sway without changing what is held. What sings is the default hum, a piano
+    or strings (`TONES`, the words after "with"; `&with=strings` in the
+    address). Each new note in a tune starts after a tiny gap (`part`). The camera picture in the middle shows how all this is read. Hands
+    and face
     are found by MediaPipe, loaded from a CDN (about 10 MB, kept in the
     browser's cache storage) as soon as hands is the sound, and run on the device. Without a camera, press and hold the water.
     The water it is played in is `static/piano-art/drops.js` (WebGL 2: a wave
     equation, and pigment carried on currents): `hit` is a drop landing, `hum`
-    a held note ringing, `press` a wake; the hands are painted
-    under its surface (`drawUnder`), and so are the koi, one for each note of
-    the right hand (`moveFish`). The left hand's chords are the drops.
+    a held note ringing, `press` a wake; colour is gone in a few seconds and new
+    colour pushes old aside, or it all mixes to brown; the hands are painted
+    under its surface (`drawUnder`). The right hand's notes are a brush, letting
+    their colour in from the fingertips (`brush`, `ink`). The left hand's chords are the drops.
     `music.html?sound=keys` (or `ocarina`, `hands`) opens on that sound.
     The camera waits for a first tap that is not on another sound, a link
     or the "?" (`begin`). That tap is heard as a drop (`plip`), and the
