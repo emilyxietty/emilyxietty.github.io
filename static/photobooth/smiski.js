@@ -425,7 +425,7 @@
   }
 
   /* one figure on the sheet, `s` of its full size, with its feet at x, y */
-  var FINE = win.matchMedia && win.matchMedia('(pointer: coarse)').matches ? 1 : 1.5;
+  var TOUCH = win.matchMedia && win.matchMedia('(pointer: coarse)').matches, FINE = TOUCH ? 1 : 1.5;
   function cast(r, o, K, s, x, y) {
     var k = K * s * (K * s < 2.2 ? FINE : 1), w = Math.ceil(172 * k), h = Math.ceil(182 * k), c = win.Figure && win.Figure.draw(solid(r, o), w, h, k, o.flip);
     if (!c) return false;
@@ -492,9 +492,8 @@
   /* one of them, `high` pixels tall, at the point x, y. It is put together on a
      sheet of its own, so that its light is the shape of all of it. */
   var sheet = doc.createElement('canvas'), pad = sheet.getContext('2d');
-  function draw(g, o, alpha) {
-    var m = g.getTransform().a || 1, k = o.high / TALL, K = k * m, w = Math.ceil(172 * K), h = Math.ceil(182 * K), r = o.high, glow, q = o.squash || 0;
-    if (!(alpha > 0.01) || k < 0.03) return;
+  function onSheet(o, K) {
+    var w = Math.ceil(172 * K), h = Math.ceil(182 * K);
     if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
     pad.setTransform(1, 0, 0, 1, 0, 0);
     pad.clearRect(0, 0, w + 1, h + 1);
@@ -503,20 +502,57 @@
     else if (o.act === 'stack') stack(pad, o.rig || pose(o), o);
     else if (o.act === 'nap') nap(pad, o.rig || pose(o), o.age || 0);
     else body(pad, o.rig || pose(o), o);
-
+    return { w: w, h: h };
+  }
+  function draw(g, o, alpha) {
+    var m = g.getTransform().a || 1, k = o.high / TALL, K = k * m, q = o.squash || 0, on;
+    if (!(alpha > 0.01) || k < 0.03) return;
+    on = onSheet(o, K);
     g.save();
     g.translate(o.x, o.y);
     g.rotate(o.turn || 0);
     g.globalAlpha = alpha;
-    if (o.glow !== 0) {                              // the light it gives off, on whatever is round it
-      glow = g.createRadialGradient(0, -r * 0.5, r * 0.1, 0, -r * 0.5, r * 1.05);
-      glow.addColorStop(0, 'rgba(204, 236, 138, 0.26)'); glow.addColorStop(0.5, 'rgba(190, 228, 130, 0.12)'); glow.addColorStop(1, 'rgba(184, 224, 130, 0)');
-      g.fillStyle = glow;
-      g.fillRect(-r * 1.1, -r * 1.6, r * 2.2, r * 2.2);
-      g.shadowColor = 'rgba(214, 244, 150, 0.7)'; g.shadowBlur = 0.1 * o.high * m;
-    } else { g.shadowColor = 'rgba(70, 92, 70, 0.3)'; g.shadowBlur = 0.05 * o.high * m; g.shadowOffsetY = 0.03 * o.high * m; }
+    g.shadowColor = 'rgba(70, 92, 70, 0.3)'; g.shadowBlur = 0.05 * o.high * m; g.shadowOffsetY = 0.03 * o.high * m;
     g.scale((o.flip ? -1 : 1) * (1 + q * 0.5), 1 - q);
-    g.drawImage(sheet, 0, 0, w, h, -86 * k, -148 * k, w / m, h / m);
+    g.drawImage(sheet, 0, 0, on.w, on.h, -86 * k, -148 * k, on.w / m, on.h / m);
+    g.restore();
+  }
+
+  /* In the booth they glow. Lighting one is slow, so each keeps the last picture
+     of itself, its halo and all, and that is what is moved about; it is made
+     anew only when its turn comes (`due`, given out in `open`). */
+  var aura = null;
+  function glowOf() {                                // the light one gives off, on whatever is round it
+    var g, glow;
+    if (aura) return aura;
+    aura = doc.createElement('canvas'); aura.width = aura.height = 128;
+    g = aura.getContext('2d'); glow = g.createRadialGradient(64, 64, 6, 64, 64, 64);
+    glow.addColorStop(0, 'rgba(204, 236, 138, 0.26)'); glow.addColorStop(0.5, 'rgba(190, 228, 130, 0.12)'); glow.addColorStop(1, 'rgba(184, 224, 130, 0)');
+    g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
+    return aura;
+  }
+  function picture(o, m) {
+    var p = o.pic || (o.pic = { c: doc.createElement('canvas'), at: 0 }), K = o.high / TALL * m, rim = Math.ceil(0.16 * o.high * m), on = onSheet(o, K), w = on.w + rim * 2, h = on.h + rim * 2, g = p.c.getContext('2d');
+    if (p.c.width < w || p.c.height < h) { p.c.width = Math.max(p.c.width, 64 * Math.ceil(w / 64)); p.c.height = Math.max(p.c.height, 64 * Math.ceil(h / 64)); }
+    else g.clearRect(0, 0, p.c.width, p.c.height);
+    g.shadowColor = 'rgba(214, 244, 150, 0.7)'; g.shadowBlur = 0.1 * o.high * m;
+    g.drawImage(sheet, 0, 0, on.w, on.h, rim, rim, on.w, on.h);
+    p.w = w; p.h = h; p.K = K; p.rim = rim;
+    o.due = false; p.old = 0;
+    return p;
+  }
+  function shine(g, o, alpha) {
+    var r = o.high, q = o.squash || 0, p, k;
+    if (!(alpha > 0.01) || r < 4) return;
+    p = !o.pic || o.due ? picture(o, g.getTransform().a || 1) : o.pic;
+    k = r / TALL / p.K;                              // it may have grown since
+    g.save();
+    g.translate(o.x, o.y);
+    g.rotate(o.turn || 0);
+    g.globalAlpha = alpha;
+    g.drawImage(glowOf(), -r * 1.05, -r * 1.55, r * 2.1, r * 2.1);
+    g.scale((o.flip ? -1 : 1) * (1 + q * 0.5), 1 - q);
+    g.drawImage(p.c, 0, 0, p.w, p.h, -(86 * p.K + p.rim) * k, -(148 * p.K + p.rim) * k, p.w * k, p.h * k);
     g.restore();
   }
 
@@ -669,6 +705,16 @@
       o.x = follow(o.x, clamp(o.x, edge, W - edge), dt, 0.12);
     }
 
+    /* so many are drawn anew each time, those that have waited longest first */
+    var most = 4;
+    s.most = function (n) { most = n; FINE = TOUCH || n < 4 ? 1 : 1.5; };
+    s.fresh = function () { made.concat(onHead, behind, passer).forEach(function (o) { o.due = true; }); };
+    function turns() {
+      var left = most;
+      made.concat(onHead.out ? onHead : [], behind.out ? behind : [], passer.away ? [] : passer).filter(function (o) { if (o.pic) o.pic.old++; return o.pic; })
+        .sort(function (a, b) { return b.pic.old - a.pic.old; }).some(function (o) { o.due = true; left -= o.act === 'stack' ? 2 : 1; return left <= 0; });
+    }
+
     s.step = function (dt, face, tips) {
       residents(dt, face, tips);
       made.forEach(function (o) {
@@ -698,17 +744,19 @@
         live(o, dt, tips);
       });
       made = made.filter(function (o) { return !o.gone; });
+      turns();
     };
 
     /* drawn as what it is doing now, which may be falling */
     function show(g, o, alpha, lift) {
       var act = o.act, y = o.y;
-      if (!o.high || o.x === undefined || !o.rig) return;
+      if (!o.high || o.x === undefined || !o.rig) return false;
       o.act = o.now || act; o.y += lift || 0;
-      draw(g, o, alpha);
+      shine(g, o, alpha);
       o.act = act; o.y = y;
+      return true;
     }
-    s.behind = function (g, alpha) { if (behind.base !== undefined) show(g, behind, alpha * Math.min(1, smooth(behind.out) * 3)); };
+    s.behind = function (g, alpha) { return behind.base !== undefined && behind.out > 0 && show(g, behind, alpha * Math.min(1, smooth(behind.out) * 3)); };
     s.front = function (g, alpha) {
       if (onHead.seat !== undefined) {
         if (onHead.out && !onHead.off) {             // its weight on your hair
@@ -722,7 +770,7 @@
         }
         show(g, onHead, alpha * smooth(onHead.out));
       }
-      show(g, passer, alpha * smooth(passer.out));
+      if (!passer.away) show(g, passer, alpha * smooth(passer.out));
       made.forEach(function (o) { show(g, o, alpha * (1 - smooth(o.going)), o.held ? o.high * 0.45 : 0); });
     };
     return s;

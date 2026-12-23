@@ -166,6 +166,13 @@ html::after {
     left: -95.83%;
     width: 291.67%;
     height: 347.22%;
+    clip-path: inset(0 0 0.5%);          /* its last few rows are dark, and would show as a line */
+}
+
+/* the middle half of each, for a tall narrow page (pages/photobooth.html) */
+@media (max-width: 640px) and (max-aspect-ratio: 5/8) {
+    .camera { left: -90.625%; width: 281.25%; }
+    .camera.is-near { left: -22.915%; width: 145.835%; }
 }
 
 [data-state="idle"] .camera { cursor: pointer; pointer-events: auto; }
@@ -474,6 +481,9 @@ body:not([data-state="idle"]) .enter { display: none; }
 }
 
 .result-links button:hover { border-bottom-color: var(--ink); }
+
+/* phones cannot hold a background still, and stutter trying */
+@media (pointer: coarse) { [data-state="done"] { background-attachment: scroll; } }
 
 /* ─── phones ─────────────────────────────────────────────────────── */
 

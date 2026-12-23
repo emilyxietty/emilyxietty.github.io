@@ -8,6 +8,7 @@
  *
  * Figure.draw(kit, w, h, k, flip) paints one on a clear canvas and returns it,
  * or null where there is no WebGL, and smiski.js then draws it flat with a pen.
+ * Figure.warm() gets it ready beforehand.
  * A `kit` is in the figure's own units (118 tall, feet at 0, y down, z towards
  * you): `p`, nineteen points with a thickness; `extra`, up to ten tapering
  * rods for what it holds or wears; one ring, one block, and the face.
@@ -108,7 +109,7 @@
   var canvas = null, gl = null, at = {}, dead = false;
   function begin() {
     var prog, buf, ok = true;
-    canvas = document.createElement('canvas');
+    canvas = canvas || document.createElement('canvas');
     gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     if (!gl) return false;
     prog = gl.createProgram();
@@ -127,16 +128,25 @@
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a');
     gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
     ['size', 'k', 'flip', 'P', 'A', 'B', 'M', 'ring', 'ringTo', 'ringMat', 'block', 'blockSize', 'blockTurn', 'look', 'mouth'].forEach(function (n) { at[n] = gl.getUniformLocation(prog, n); });
-    canvas.addEventListener('webglcontextlost', function () { dead = true; });
     return true;
+  }
+
+  /* a phone may take the graphics chip away for a while, and give it back */
+  function works() {
+    if (canvas || dead) return !dead;
+    dead = !begin();
+    if (canvas) {
+      canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; });
+      canvas.addEventListener('webglcontextrestored', function () { dead = !begin(); });
+    }
+    return !dead;
   }
 
   var pts = new Float32Array(POINTS * 4), ea = new Float32Array(EXTRA * 4), eb = new Float32Array(EXTRA * 4), em = new Float32Array(EXTRA);
   function draw(kit, w, h, k, flip) {
     var i;
-    if (dead) return null;
-    if (!canvas && !begin()) { dead = true; return null; }
-    if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
+    if (!works()) return null;
+    if (canvas.width < w || canvas.height < h) canvas.width = canvas.height = 128 * Math.ceil(Math.max(canvas.width, w, h) / 128);
     for (i = 0; i < POINTS; i++) pts.set(kit.p[i], i * 4);
     em.fill(0);
     kit.extra.forEach(function (x, n) { ea.set(x[0], n * 4); eb.set(x[1], n * 4); em[n] = x[2]; });
@@ -152,5 +162,5 @@
     return canvas;
   }
 
-  win.Figure = { draw: draw };
+  win.Figure = { draw: draw, warm: works };
 })(window);

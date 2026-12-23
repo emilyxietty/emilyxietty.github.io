@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=block">
     <link rel="stylesheet" href="../css/header.css?v=3">
-    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=18">
+    <link rel="stylesheet" href="../static/photobooth/photobooth.css?v=19">
     <script>document.documentElement.classList.add('is-coming');</script>
 </head>
 
@@ -39,8 +39,9 @@
          close to it. -->
     <main class="booth" id="booth">
         <div class="glass" id="glass">
-            <img class="camera" src="../static/photobooth/camera.webp?v=3" width="2430" height="1620" alt="" draggable="false">
-            <img class="camera is-near" src="../static/photobooth/camera-near.webp" width="2380" height="2125" alt="" draggable="false">
+            <!-- a tall narrow page only ever sees the middle half of them -->
+            <picture><source media="(max-width: 640px) and (max-aspect-ratio: 5/8)" srcset="../static/photobooth/camera-tall.webp" width="1215" height="1620"><img class="camera" src="../static/photobooth/camera.webp?v=3" width="2430" height="1620" alt="" draggable="false"></picture>
+            <picture><source media="(max-width: 640px) and (max-aspect-ratio: 5/8)" srcset="../static/photobooth/camera-near-tall.webp" width="1190" height="2125"><img class="camera is-near" src="../static/photobooth/camera-near.webp" width="2380" height="2125" alt="" draggable="false"></picture>
             <canvas id="stage" width="1040" height="780" role="img" aria-label="you, with goldfish swimming in front of you and behind"></canvas>
             <canvas id="marks" width="1040" height="780" aria-hidden="true"></canvas>
             <button type="button" class="enter" id="enter"><span>touch<br> to<br> start</span></button>
@@ -101,12 +102,13 @@
 
     <script src="../js/header.js?v=2"></script>
     <script src="../static/photobooth/paint.js?v=6"></script>
-    <script src="../static/photobooth/light.js?v=1"></script>
-    <script src="../static/photobooth/figure.js?v=1"></script>
-    <script src="../static/photobooth/goldfish.js?v=1"></script>
-    <script src="../static/photobooth/smiski.js?v=13"></script>
+    <script src="../static/photobooth/light.js?v=2"></script>
+    <script src="../static/photobooth/figure.js?v=2"></script>
+    <script src="../static/photobooth/goldfish.js?v=2"></script>
+    <script src="../static/photobooth/smiski.js?v=14"></script>
     <script src="../static/photobooth/decorate.js?v=3"></script>
-    <script src="../static/photobooth/photobooth.js?v=32"></script>
+    <script src="../static/photobooth/look.js?v=1"></script>
+    <script src="../static/photobooth/photobooth.js?v=33"></script>
 </body>
 
 </html>

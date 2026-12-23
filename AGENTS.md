@@ -139,9 +139,17 @@ vanilla JS. There is no build step, no package manager, no Jekyll config.
     drags); one already there can be picked up, pulled out of the
     picture or clicked away, and "clear" empties the booth; a peace sign, the red mark or space takes the photos: 1, 2 or 4, chosen
     beside "clear" (`SHAPES`: four are a 2 x 6 in strip, two a 4 x 6 in card,
-    one a 4 x 3 in card). `photobooth.js` finds
+    one a 4 x 3 in card). `look.js` finds
     hands, faces and the person's outline with MediaPipe, loaded from a
-    CDN only after "touch to start"; no picture leaves the page. `paint.js`
+    CDN only after "touch to start", on a thread of its own (it starts itself
+    again as a worker; without one it works on the page); no picture leaves the
+    page. It has to run on phones and old laptops: the window is drawn at the
+    size the screen shows it and less finely if the computer cannot keep up
+    (`LEVELS`, `pace`, `fit`), each smiski keeps its last picture and only a few
+    are lit anew each time (`shine`, `turns`), and a photo is still taken at
+    full size (`snap`). Tall narrow pages get the middle half of the camera
+    pictures (`camera-tall.webp`, `camera-near-tall.webp`): cut them again if
+    the camera changes. `paint.js`
     holds the paintings (the koi copied from the music page, now only a
     sticker, a lily and a bubble that are resting) and the ragged edge every picture has.
     Once the strip is out it can be decorated (`decorate.js`): six

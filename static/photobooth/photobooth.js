@@ -22,9 +22,14 @@
  *
  * Hands are found by MediaPipe's hand landmarker, you by its selfie segmenter
  * (so that fish can pass behind you, and smiskis sit on you) and your face by
- * its face detector (so that fish steer round it). They are fetched only once
- * someone steps in, and run in the page: no picture is sent anywhere. Without
- * them a mouse or a finger on the window makes them (press and drag).
+ * its face detector (so that fish steer round it), all in look.js. They are
+ * fetched only once someone steps in, and run on this computer: no picture is
+ * sent anywhere. Without them a mouse or a finger on the window makes them
+ * (press and drag).
+ *
+ * Phones and old laptops get the same booth, drawn at the size their screen can
+ * show and less finely if they cannot keep up (`fit`, `pace`); a photo is always
+ * taken at its full size (`snap`).
  */
 (function () {
   var doc = document, win = window, body = doc.body, Paint = win.Paint;
@@ -32,27 +37,56 @@
   var stage = el('stage'), marks = el('marks');
   if (!stage || !stage.getContext || !Paint) return;
 
-  var show = stage.getContext('2d'), pen = marks.getContext('2d');
+  var pen = marks.getContext('2d');
   var hint = el('hint'), count = el('count'), flash = el('flash');
   var W = stage.width, H = stage.height;            // a photo, 4 x 3
   function sheet() { var c = doc.createElement('canvas'); c.width = W; c.height = H; return c; }
-  /* `photo` is the whole picture, square to its edges, as the screen shows it; on
-     the strip it has a painted one. `under` is what the camera sees, `shoal` whatever is behind you. */
-  var photo = sheet(), under = sheet(), shoal = sheet(), ctx = photo.getContext('2d'), low = under.getContext('2d'), deep = shoal.getContext('2d');
+  /* `stage` is the whole picture, square to its edges; on the strip it has a
+     painted one. `shoal` is whatever is behind you. */
+  var shoal = sheet(), ctx = stage.getContext('2d'), deep = shoal.getContext('2d');
   var TAU = Math.PI * 2;
   var calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-  var LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  var MODELS = 'https://storage.googleapis.com/mediapipe-models/';
-  var HAND = MODELS + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-  var FACE = MODELS + 'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-  var SELF = MODELS + 'image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
   function wait(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   function clock() { return performance.now() / 1000; }
+
+  /* ─── how finely it is drawn ───────────────────────────────────── */
+
+  /* Everything is measured in a photo's own pixels, W by H, and drawn `fine`
+     times that size: as large as the window is on this screen, and no larger. A
+     computer that cannot keep up goes down LEVELS, a step at a time: how fine at
+     most, and how many smiskis are drawn anew in one go. At the last it draws
+     only every other time, which is steadier than now and then. */
+  var LEVELS = [{ most: 1, crew: 4 }, { most: 0.75, crew: 3 }, { most: 0.58, crew: 2 }, { most: 0.46, crew: 1, half: true }];
+  var level = 0, fine = 1, touch = !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches);
+  function size(k) {
+    var w = Math.round(W * k), h = Math.round(H * k);
+    fine = w / W;
+    if (stage.width === w) return;
+    [stage, shoal, marks].forEach(function (c) { c.width = w; c.height = h; });
+    if (light) light.size(w, h);
+    drawn = marked = true;
+  }
+  var wide = 0;
+  function measure() { wide = stage.getBoundingClientRect().width * Math.min(win.devicePixelRatio || 1, 2); }
+  function fit() { size(clamp(Math.ceil(wide / W * 20) / 20, 0.4, LEVELS[level].most)); }
+
+  /* judged by how long the pictures take to come, once whatever was loading is
+     done. If all goes well for a while it may have been a passing thing, so it
+     tries the step above again, but only twice. */
+  var slow = 0, counted = 0, easy = 0, well = 0, tries = 2;
+  function pace(gap, now) {
+    if (gap > 1 || now < easy) { slow = counted = 0; return; }
+    slow += gap; counted++;
+    if (slow < 1.5) return;
+    if (slow / counted > (LEVELS[level].half ? 1 : 1 / 40) && level < LEVELS.length - 1) { level++; easy = now + 0.7; well = 0; }
+    else if (slow / counted < 1 / 55) { if (++well > 5 && level && tries) { level--; tries--; easy = now + 0.7; well = 0; } }
+    else well = 0;
+    slow = counted = 0;
+  }
 
   /* ─── where the visit has got to ───────────────────────────────── */
 
@@ -82,14 +116,16 @@
     var pages = doc.querySelector('.site-nav');
     if (pages && vw > 1200) unit = Math.min(unit, (vw / 2 - pages.offsetWidth - 46) / 4.5);     // the seam beside the front stays clear of them
     function left(e) { var x = e.offsetWidth / 2; for (; e; e = e.offsetParent) x += e.offsetLeft; return x; }   // the middle of it, on the page
-    var base = tools.offsetTop + tools.offsetHeight + hint.offsetHeight + 14;
+    function down(e) { var y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; }        // all the way up: while the page is arriving the booth counts as a parent
+    var base = down(tools) + tools.offsetHeight + hint.offsetHeight + 14;
     function set(name, v) { body.style.setProperty(name, v); }
     set('--s', (unit * 4.8 / glass.offsetWidth).toFixed(4));
     set('--x', (vw / 2 - left(glass)).toFixed(1) + 'px');
-    set('--y', (middle + unit * 3.04 - glass.offsetTop - glass.offsetHeight / 2).toFixed(1) + 'px');
+    set('--y', (middle + unit * 3.04 - down(glass) - glass.offsetHeight / 2).toFixed(1) + 'px');
     set('--low', (vh - 22 - base).toFixed(1) + 'px');
     set('--mid', (vw / 2 - left(words)).toFixed(1) + 'px');
     body.classList.add('is-still');                  // it is simply there: only stepping in is a movement
+    measure();
     clearTimeout(still);
     still = setTimeout(function () { body.classList.remove('is-still'); }, 120);
   }
@@ -98,6 +134,7 @@
     if (out) return;
     clearTimeout(going);
     body.classList.remove('is-going');
+    measure();
     inside.splice(0).forEach(function (go) { go(); });
   }
   var inside = [];
@@ -164,11 +201,13 @@
     ctx.restore();
   }
 
-  /* those behind you go to light.js, which lays you over them */
+  /* those behind you go to light.js, which lays you over them; often there is nobody */
+  var drawn = false;
   function drawBehind() {
-    deep.clearRect(0, 0, W, H);
-    if (night) crew.behind(deep, smooth(night));
-    if (gold && night < 1) gold.behind(deep, smooth(1 - night));
+    if (drawn) { deep.setTransform(1, 0, 0, 1, 0, 0); deep.clearRect(0, 0, shoal.width, shoal.height); drawn = false; }
+    deep.setTransform(fine, 0, 0, fine, 0, 0);
+    if (night && crew.behind(deep, smooth(night))) drawn = true;
+    if (gold && night < 1 && gold.behind(deep, smooth(1 - night))) drawn = true;
   }
   function drawFront() {
     if (night) crew.front(ctx, smooth(night));
@@ -187,7 +226,7 @@
   function topOfYou(x) {
     var r = crop(), w = you.mask.width, h = you.mask.height, mx = Math.floor((W - x - r.x) / r.w * w), y;
     if (!you.on || mx < 0 || mx >= w) return null;
-    for (y = Math.max(0, Math.floor(-r.y / r.h * h)); y < h; y++) if (you.level[y * w + mx] > 0.5) return r.y + y / h * r.h;
+    for (y = Math.max(0, Math.floor(-r.y / r.h * h)); y < h; y++) if (you.img.data[(y * w + mx) * 4 + 3] > 127) return r.y + y / h * r.h;
     return null;
   }
 
@@ -218,47 +257,23 @@
   video.muted = true; video.playsInline = true;
   video.setAttribute('playsinline', '');
 
-  /* your outline: a small mask from the segmenter, steadied from one look to
-     the next */
-  var you = { on: false, mask: doc.createElement('canvas'), level: null, img: null };
-  var self = null, facer = null, faces = [], beat = 0;
+  /* your outline, a small mask, and your face */
+  var you = { on: false, mask: doc.createElement('canvas'), img: null }, faces = [];
 
-  function findFaces() {
-    var r = crop(), k = r.w / (video.videoWidth || 1);
-    try {
-      faces = facer.detectForVideo(video, performance.now()).detections.map(function (d) {
-        var b = d.boundingBox;
-        return { x: W - (r.x + (b.originX + b.width / 2) * k), y: r.y + (b.originY + b.height * 0.42) * k, r: b.width * k * 0.62 };
-      });
-    } catch (e) { facer = null; faces = []; }
+  function haveFaces(found) {
+    var r = crop();
+    if (!stream) return;
+    faces = found.map(function (b) { return { x: W - (r.x + (b.x + b.w / 2) * r.w), y: r.y + (b.y + b.h * 0.42) * r.h, r: b.w * r.w * 0.62 }; });
   }
-  function findYou() {
-    var g, m, v, w, h, i, k, to, d;
-    try {
-      self.segmentForVideo(video, performance.now(), function (found) {
-        m = found.confidenceMasks && found.confidenceMasks[0];
-        if (!m) return;
-        w = m.width; h = m.height; v = m.getAsFloat32Array();
-        if (!you.level || you.level.length !== v.length) {
-          you.level = new Float32Array(v.length);
-          you.mask.width = w; you.mask.height = h;
-          you.img = new ImageData(w, h);
-        }
-        to = you.level; d = you.img.data;              // by name, since this is done for every pixel
-        for (i = 0, h *= w; i < h; i++) {
-          k = (v[i] - 0.3) / 0.45;
-          k = k < 0 ? 0 : k > 1 ? 1 : k;
-          to[i] += (k - to[i]) * 0.65;
-          d[i * 4 + 3] = 255 * to[i];
-        }
-        h = m.height;
-        g = you.mask.getContext('2d');
-        g.putImageData(you.img, 0, 0);
-        addHands(g, w, h);
-        you.on = true;
-        if (light) light.outline(you.mask);
-      });
-    } catch (e) { self = null; you.on = false; }
+  function haveYou(img) {
+    var g = you.mask.getContext('2d');
+    if (!img || !stream) { you.on = false; return; }
+    if (you.mask.width !== img.width || you.mask.height !== img.height) { you.mask.width = img.width; you.mask.height = img.height; }
+    you.img = img;
+    g.putImageData(img, 0, 0);
+    addHands(g, img.width, img.height);
+    you.on = true;
+    if (light) light.outline(you.mask);
   }
 
   /* the segmenter tends to lose a raised finger, but the hand finder knows
@@ -292,12 +307,17 @@
   var gauge = doc.createElement('canvas'), gain = 1, metered = 0;
   gauge.width = gauge.height = 12;
   var dial = gauge.getContext('2d', { willReadFrequently: true });
+  function peek(x, y, w, h) {                        // at a part of what the camera sees
+    var r = crop(), k = video.videoWidth / r.w, l = clamp(x, 0, W - 40), t = clamp(y, 0, H - 40);
+    w = clamp(x + w, l + 20, W) - l; h = clamp(y + h, t + 20, H) - t;
+    dial.drawImage(video, (l - r.x) * k, (t - r.y) * k, w * k, h * k, 0, 0, 12, 12);
+  }
   function meter(now) {
     var f = faces[0], d, i, sum = 0, want;
-    if (shown && now - metered > 0.2) {
+    if (video.readyState >= 2 && stream && now - metered > 0.2) {
       metered = now;
-      if (f) dial.drawImage(under, f.x - f.r * 0.7, f.y - f.r * 0.7, f.r * 1.4, f.r * 1.4, 0, 0, 12, 12);
-      else dial.drawImage(under, W * 0.2, H * 0.15, W * 0.6, H * 0.7, 0, 0, 12, 12);
+      if (f) peek(W - f.x - f.r * 0.7, f.y - f.r * 0.7, f.r * 1.4, f.r * 1.4);
+      else peek(W * 0.2, H * 0.15, W * 0.6, H * 0.7);
       d = dial.getImageData(0, 0, 12, 12).data;
       for (i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
       want = clamp(0.56 / Math.max(sum / 144 / 255, 0.05), 1, f ? 1.45 : 1.3);     // only ever a little, so a dark skin stays dark
@@ -307,42 +327,43 @@
   }
 
   function drawYou(dt, now) {
-    var r, on = stream && video.readyState >= 2;
+    var on = stream && video.readyState >= 2;
     shown = on ? Math.min(1, shown + dt / 1.4) : Math.max(0, shown - dt / 0.6);
-    if (on) {
-      r = crop();
-      low.save();
-      low.translate(W, 0);
-      low.scale(-1, 1);                              // a mirror
-      low.drawImage(video, r.x, r.y, r.w, r.h);
-      low.restore();
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(fine, 0, 0, fine, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     if (light && light.ready()) {
       known += clamp((you.on ? 1 : 0) - known, -dt * 1.2, dt * 1.2);   // they pass behind once it knows which part is you
-      light.draw(under, shoal, crop(), smooth(shown), smooth(known), smooth(night), meter(now));
-      ctx.drawImage(light.canvas, 0, 0);
-    } else plain();
+      light.draw(on ? video : null, drawn ? shoal : null, crop(), smooth(shown), smooth(known), smooth(night), meter(now));
+      ctx.drawImage(light.canvas, 0, 0, W, H);
+    } else plain(on);
   }
 
-  function plain() {
+  function plain(on) {
+    var r = crop();
     ctx.fillStyle = night > 0.5 ? '#3d4f54' : '#0a0c22';
     ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = smooth(shown);
-    if (shown) ctx.drawImage(under, 0, 0);
+    if (on) {
+      ctx.save();
+      ctx.globalAlpha = smooth(shown);
+      ctx.translate(W, 0);
+      ctx.scale(-1, 1);                              // a mirror
+      ctx.drawImage(video, r.x, r.y, r.w, r.h);
+      ctx.restore();
+    }
     ctx.globalAlpha = 0.18 + 0.22 * night;
     ctx.fillStyle = '#0c1a1b';
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
-    ctx.drawImage(shoal, 0, 0);
+    if (drawn) ctx.drawImage(shoal, 0, 0, W, H);
   }
 
   /* the picture as it is on the strip: water that ran out over the page, the picture
      inside its ragged edge, and the pigment that settled there */
-  var edges = [], framed = sheet(), inFrame = framed.getContext('2d');
-  function frameUp(g, pic, edge, x, y, fx, fy) {
+  var edges = null, framed = null, inFrame = null;
+  function frameUp(g, pic, n, x, y, fx, fy) {
+    if (!edges) { edges = [Paint.edge(W, H, 3), Paint.edge(W, H, 21)]; framed = sheet(); inFrame = framed.getContext('2d'); }      // slow to paint, so not before there is a photo
+    var edge = edges[n % edges.length];
     function lay(c, what) { c.save(); c.translate(fx ? W : 0, fy ? H : 0); c.scale(fx ? -1 : 1, fy ? -1 : 1); c.drawImage(what, 0, 0, W, H); c.restore(); }
     inFrame.globalCompositeOperation = 'copy';
     inFrame.drawImage(pic, 0, 0);
@@ -363,7 +384,7 @@
      `gap` is thumb to finger against the size of the hand (the same measure
      cupidbity/spiderlily uses), so it reads the same near the camera or far. */
   var SHUT = 0.32, OPEN = 1.35;
-  var hands = [], finder = null, seenAt = -1, nextLook = 0, toil = 0, hover = null;
+  var hands = [], finder = null, seenAt = -1, nextLook = 0, hover = null;
 
   function readHand(lm) {
     var r = crop();
@@ -413,24 +434,23 @@
     hands.forEach(function (h) { if (!h.mouse && !h.fresh) h.missing = (h.missing || 0) + dt; });
   }
 
+  function haveHands(found) {
+    var now = clock();
+    if (stream) follow(found.map(readHand), look.last ? clamp(now - look.last, 0.01, 0.2) : 0.03);
+    look.last = now;
+  }
+  var looking = false;
   function look(now) {
-    if (!finder || !stream || video.readyState < 2 || video.currentTime === seenAt || now < nextLook) return;
-    var began = clock(), found, turns;
-    /* hands every other time, so no one frame has too much to do; on a slow computer
-       two times in three, since fingers matter more than the outline */
-    beat++;
-    turns = toil > 0.01 ? 3 : 2;
-    if (self && beat % turns === 1) { if (facer && beat % (turns * 3) === 1) findFaces(); else findYou(); }
-    else {
-      try { found = finder.detectForVideo(video, performance.now()).landmarks || []; }
-      catch (e) { finder = null; hands = []; tell(MOUSE); return; }
-      follow(found.map(readHand), seenAt < 0 ? 0.03 : clamp(now - look.last, 0.01, 0.2));
-      look.last = now;
-    }
+    if (!finder || looking || !stream || video.readyState < 2 || video.currentTime === seenAt || now < nextLook) return;
+    looking = now;
     seenAt = video.currentTime;
-    began = clock() - began;
-    toil += (Math.min(began, 0.1) - toil) * 0.15;
-    nextLook = now + began * (toil > 0.01 ? 2 : 1);  // a slow computer spends a third of its time looking, not all of it
+    finder.see(video).then(function () {
+      looking = false;
+      nextLook = clock() + Math.min((clock() - now) * (finder.apart ? 0.25 : 1), 0.3);       // a slow computer is not looking all of the time
+    }, function () {                                 // it broke: the mouse still works
+      looking = false; finder = loading = null; hands = hands.filter(function (h) { return h.mouse || drop(h); }); faces = []; you.on = false;
+      if (state === 'live') tell(MOUSE);
+    });
   }
 
   /* the goldfish or the smiski at a point, if there is one */
@@ -568,13 +588,16 @@
   }
 
   /* where the booth thinks your fingers are; never in a photo */
+  var marked = true;
   function drawMarks() {
-    pen.clearRect(0, 0, W, H);
-    if (state !== 'live') return;
+    if (marked) { pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, marks.width, marks.height); marked = false; }
+    if (state !== 'live' || !hands.length) return;
+    marked = true;
+    pen.setTransform(fine, 0, 0, fine, 0, 0);
     pen.fillStyle = pen.strokeStyle = 'rgba(255, 255, 255, 0.9)';
     pen.lineCap = 'round';
     pen.shadowColor = 'rgba(52, 80, 78, 0.6)';
-    pen.shadowBlur = 8;
+    pen.shadowBlur = 8 * fine;
     hands.forEach(function (h) {
       if (h.missing > 0.15 || h.mouse || h.loving) return;
       if (h.held > 0) {                              // a ring that fills while the peace sign is held
@@ -639,37 +662,15 @@
 
   var loading = null;
   function loadFinder() {
-    return loading || (loading = import(LIB + '/vision_bundle.mjs').then(function (m) {
-      return m.FilesetResolver.forVisionTasks(LIB + '/wasm').then(function (files) {
-        function open(what, options) {                // on the graphics chip, or if that fails without it
-          function on(chip) {
-            options.baseOptions.delegate = chip;
-            options.runningMode = 'VIDEO';
-            return what.createFromOptions(files, options);
-          }
-          return on('GPU').catch(function () { return on('CPU'); });
-        }
-        return open(m.HandLandmarker, {
-          baseOptions: { modelAssetPath: HAND }, numHands: 2,
-          minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.5
-        }).then(function (hand) {
-          /* without these the room stays as it is, and nobody can sit on you */
-          open(m.ImageSegmenter, { baseOptions: { modelAssetPath: SELF }, outputConfidenceMasks: true, outputCategoryMask: false })
-            .then(function (s) {
-              self = s;
-              return open(m.FaceDetector, { baseOptions: { modelAssetPath: FACE }, minDetectionConfidence: 0.5 });
-            }).then(function (f) { facer = f; }).catch(function () { /* no matter */ });
-          return hand;
-        });
-      });
-    }).catch(function (e) { loading = null; throw e; }));
+    if (!loading) loading = win.Look ? win.Look.open({ hands: haveHands, faces: haveFaces, you: haveYou }) : Promise.reject();
+    return loading.catch(function (e) { loading = null; throw e; });
   }
 
   function leaveCamera() {
     hearts = [];
     hands.forEach(drop);                             // or whatever they hold would hang there
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
-    stream = null; video.srcObject = null; seenAt = -1; hands = []; faces = []; you.on = false;
+    stream = null; video.srcObject = null; seenAt = -1; look.last = 0; hands = []; faces = []; you.on = false;
   }
 
   var entering = false;
@@ -695,7 +696,7 @@
       tell('looking for your hands …');
       onceInside(function () {                       // opening it holds everything up for a moment, so not on the way in
         new Image().src = '../static/photobooth/leather.webp';       // and what the strip will lie on
-        loadFinder().then(function (f) { finder = f; if (state === 'live') tell(help()); },
+        loadFinder().then(function (f) { finder = f; easy = clock() + 2; if (state === 'live') tell(help()); },
                           function () { if (state === 'live') tell(help()); });
       });
     }).catch(function (e) {
@@ -714,7 +715,11 @@
 
   function snap() {
     var c = sheet();
-    c.getContext('2d').drawImage(photo, 0, 0);
+    size(1);                                         // a photo is as fine as can be, whatever the window makes do with
+    crew.fresh();
+    render(0, clock());
+    c.getContext('2d').drawImage(stage, 0, 0);
+    easy = clock() + 1;
     flash.classList.remove('is-on');
     void flash.offsetWidth;                          // so the flash plays again
     flash.classList.add('is-on');
@@ -764,7 +769,7 @@
     g.fillRect(0, 0, SW, SH);
     photos.forEach(function (p, n) {
       g.save(); g.translate((SW - W * shape.size) / 2, TOP + n * STEP); g.scale(shape.size, shape.size);
-      frameUp(g, p, edges[n % edges.length], 0, 0, n > 1, n % 2 === 1);
+      frameUp(g, p, n, 0, 0, n > 1, n % 2 === 1);
       g.restore();
     });
 
@@ -967,7 +972,7 @@
   Array.prototype.forEach.call(doc.querySelectorAll('.camera'), function (c) {     // or anywhere on the camera
     c.addEventListener('click', function () { if (state === 'idle') enter(); });
   });
-  win.addEventListener('resize', stand);
+  win.addEventListener('resize', function () { stand(); measure(); });
   el('clear').addEventListener('click', function () { if (booth === 'smiski') crew.clear(); else gold.clear(); });
   var choices = Array.prototype.slice.call(doc.querySelectorAll('[data-choose]'));
   choices.forEach(function (b) { b.addEventListener('click', function () { change(b.getAttribute('data-choose')); }); });
@@ -1003,32 +1008,44 @@
     return hover ? p.concat({ x: hover.x, y: hover.y, mouse: true }) : p;
   }
 
+  function render(dt, now) {
+    drawBehind();
+    drawYou(dt, now);
+    drawFront();
+    drawHearts(dt);
+  }
+
+  var even = false;
   function frame() {
-    var now = clock(), dt = clamp(now - last, 0, 0.1);
-    last = now;
-    if (state !== 'done' && !developing) {
-      look(now);
-      handsAt(dt);
-      night = clamp(night + (booth === 'smiski' ? dt : -dt) / 0.9, 0, 1);
-      if (night) crew.step(dt, faces[0], tips());
-      if (gold && night < 1) gold.step(dt, faces[0], tips());
-      drawBehind();
-      drawYou(dt, now);
-      drawFront();
-      drawHearts(dt);
-      show.drawImage(photo, 0, 0, W, H);
-      drawMarks();
-    }
+    var now = clock(), gap = now - last, dt;
     requestAnimationFrame(frame);
+    if (gap < 1 / 95) return;                        // a fast screen asks twice as often as there is anything to see
+    if (LEVELS[level].half && (even = !even) && gap < 1 / 34) return;
+    if (looking && level && now - looking > 0.4 && gap < 0.15) return;      // the finder is stuck behind the drawing: let it by
+    last = now;
+    if (state === 'done' || developing) return;
+    dt = clamp(gap, 0, 0.1);
+    if (body.classList.contains('is-going')) easy = now + 0.5;       // on the way in nothing is changed, or it would catch
+    else fit();
+    pace(gap, now);
+    crew.most(LEVELS[level].crew);
+    look(now);
+    handsAt(dt);
+    night = clamp(night + (booth === 'smiski' ? dt : -dt) / 0.9, 0, 1);
+    if (night) crew.step(dt, faces[0], tips());
+    if (gold && night < 1) gold.step(dt, faces[0], tips());
+    render(dt, now);
+    drawMarks();
   }
 
   function start() {
     light = win.Light ? win.Light.open(W, H) : null;
-    edges = [Paint.edge(W, H, 3), Paint.edge(W, H, 21)];
     el('shutter').style.backgroundImage = 'url(' + Paint.mark(17).toDataURL() + ')';
     if (!gold) { change('smiski'); night = 1; el('choose').hidden = true; }
-    last = clock();
+    measure();
+    last = clock(); easy = last + 1.5;
     frame();
+    setTimeout(function () { if (win.Figure) win.Figure.warm(); }, 900);        // so that the first smiski does not keep anyone waiting
   }
 
   /* up out of the dark, once there is a camera to see (or soon after, if it is slow) */

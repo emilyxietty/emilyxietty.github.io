@@ -10,8 +10,9 @@
  * away to nothing, so they never look cut out). In both, whatever is on the
  * sheet `behind` stands behind the person and in front of their room.
  *
- * Light.open(W, H) gives { canvas, ready(), outline(mask), draw(...) }, or null
- * where there is no WebGL.
+ * Light.open(W, H) gives { canvas, ready(), size(w, h), outline(mask), draw(...) },
+ * or null where there is no WebGL. W x H is a photo; `size` is how many pixels of
+ * it are drawn.
  */
 (function (win) {
   var doc = document;
@@ -19,7 +20,7 @@
   var SURFACE = [
     'precision highp float;',
     'uniform sampler2D pic, behind, mask, pool;',     // the camera's picture, what is behind the person, the person, the light round them
-    'uniform vec2 res;',
+    'uniform vec2 res; uniform float fine;',
     'uniform vec4 fit;',                              // where the camera's picture lies on this one: x, y, width, height
     'uniform float you, known, night, gain;',         // how much of the camera shows; whether the outline is known yet; the dark room; how much light to add
 
@@ -27,7 +28,7 @@
     'vec3 kind(vec2 uv) {',
     '  vec3 c = texture2D(pic, uv).rgb, near = vec3(0.0), far = vec3(0.0);',
     '  for (int n = 0; n < 8; n++) {',
-    '    vec2 d = vec2(cos(float(n) * 1.5708 + float(n / 4) * 0.7854), sin(float(n) * 1.5708 + float(n / 4) * 0.7854)) / res;',
+    '    vec2 d = vec2(cos(float(n) * 1.5708 + float(n / 4) * 0.7854), sin(float(n) * 1.5708 + float(n / 4) * 0.7854)) / fit.zw;',
     '    near += texture2D(pic, uv + d * 3.5).rgb;',
     '    far += texture2D(pic, uv + d * (n < 4 ? 13.0 : 26.0)).rgb;',
     '  }',
@@ -40,11 +41,11 @@
     '}',
 
     'void main() {',
-    '  vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);',
+    '  vec2 p = gl_FragCoord.xy / fine; p.y = res.y - p.y;',
     '  vec2 uv = p / res, off = abs(uv - 0.5) * 2.0;',
     '  vec4 swim = texture2D(behind, uv);',
-    '  vec3 face = kind(uv);',
-    '  vec2 m = (vec2(res.x - p.x, p.y) - fit.xy) / fit.zw;',              // the mask is not mirrored; the picture is
+    '  vec2 m = (vec2(res.x - p.x, p.y) - fit.xy) / fit.zw;',              // the camera sees it the other way round: this is a mirror
+    '  vec3 face = you > 0.0 ? kind(m) : vec3(0.0);',
     '  float me = smoothstep(0.35, 0.8, texture2D(mask, m).a) * known * you;',
 
     // the tank: the room as it is, a little darker, and before there is a camera only dark water
@@ -65,7 +66,7 @@
 
   function open(W, H) {
     var canvas = doc.createElement('canvas'), gl = null, ok = false, s = { canvas: canvas };
-    var surface, U = {}, pic, behindTex, maskTex, poolTex;
+    var surface, U = {}, pic, behindTex, maskTex, poolTex, seen = -1, fine = 1, empty = true;
     var small = [96, 48, 24, 12, 7].map(function (n) { var c = doc.createElement('canvas'); c.width = c.height = n; return c; });
     canvas.width = W; canvas.height = H;
     try { gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false }); }
@@ -99,10 +100,11 @@
       return x;
     }
     function use(unit, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); }
+    function shape() { gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform1f(U.fine, canvas.width / W); }
     function build() {
       var fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
       if (!fine || !fine.precision) return false;
-      surface = program(SURFACE, ['pic', 'behind', 'mask', 'pool', 'res', 'fit', 'you', 'known', 'night', 'gain'], U);
+      surface = program(SURFACE, ['pic', 'behind', 'mask', 'pool', 'res', 'fine', 'fit', 'you', 'known', 'night', 'gain'], U);
       if (!surface) return false;
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -110,14 +112,14 @@
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
       gl.activeTexture(gl.TEXTURE0);
-      pic = texture(gl.LINEAR);
-      behindTex = texture(gl.LINEAR);
+      pic = texture(gl.LINEAR, 1, 1, new Uint8Array(4)); seen = -1;
+      behindTex = texture(gl.LINEAR, 1, 1, new Uint8Array(4)); empty = true;
       maskTex = texture(gl.LINEAR, 1, 1, new Uint8Array(4));                         // nobody yet
       poolTex = texture(gl.LINEAR, 1, 1, new Uint8Array(4));
       gl.useProgram(surface);
       gl.uniform1i(U.pic, 0); gl.uniform1i(U.behind, 1); gl.uniform1i(U.mask, 2); gl.uniform1i(U.pool, 3);
       gl.uniform2f(U.res, W, H);
-      gl.viewport(0, 0, W, H);
+      shape();
       return true;
     }
 
@@ -127,6 +129,7 @@
     canvas.addEventListener('webglcontextrestored', function () { ok = build(); });
 
     s.ready = function () { return ok; };
+    s.size = function (w, h) { canvas.width = w; canvas.height = h; if (ok) shape(); };
 
     /* a new outline: a canvas whose alpha is the person, as the camera sees them */
     s.outline = function (mask) {
@@ -145,17 +148,23 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
     };
 
-    /* `under` is a W x H canvas holding the camera's picture, `behind` one with
-       what goes behind the person; `fit` is where the camera's picture was laid */
-    s.draw = function (under, behind, fit, you, known, night, gain) {
+    /* `video` is the camera, or null, `behind` a canvas with what goes behind the
+       person, or null; `fit` is where the camera's picture lies on a photo */
+    s.draw = function (video, behind, fit, you, known, night, gain) {
       if (!ok) return;
-      use(0, pic);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, under);
+      if (video && video.currentTime !== seen) {     // it has a new picture only every other time
+        seen = video.currentTime;
+        use(0, pic);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+      }
       use(1, behindTex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, behind);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      use(2, maskTex); use(3, poolTex);
+      if (behind) {
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, behind);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      } else if (!empty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      empty = !behind;
+      use(0, pic); use(2, maskTex); use(3, poolTex);
       gl.uniform4f(U.fit, fit.x, fit.y, fit.w, fit.h);
       gl.uniform1f(U.you, you); gl.uniform1f(U.known, known); gl.uniform1f(U.night, night); gl.uniform1f(U.gain, gain);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

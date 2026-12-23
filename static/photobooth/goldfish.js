@@ -251,7 +251,7 @@
   }
   function outOfSight(n) {                           // the sheet the fish is lit on
     if (typed.size < n) {
-      typed.size = n;
+      typed.size = n = 256 * Math.ceil(n / 256);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, typed.seen);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -269,8 +269,8 @@
   var canvas = null, gl = null, U = {}, lit = null, body = null, dead = false;
   function begin() {
     var pr, at = { at: [3, 0], nrm: [3, 3], what: [3, 6], stir: [2, 9] };
-    canvas = doc.createElement('canvas'); canvas.width = canvas.height = 256;
-    try { gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true }); } catch (e) { gl = null; }
+    canvas = canvas || doc.createElement('canvas'); canvas.width = canvas.height = 512;
+    try { gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); } catch (e) { gl = null; }
     if (!gl) return false;
     pr = lit = program(VERT, FRAG);
     if (!pr) return false;
@@ -286,10 +286,16 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.SCISSOR_TEST);
     if (!setType()) return false;
-    canvas.addEventListener('webglcontextlost', function () { dead = true; });
     return true;
   }
-  function works() { if (!canvas && !dead) dead = !begin(); return !dead; }
+  /* a phone may take the graphics chip away for a while, and give it back */
+  function works() {
+    if (canvas || dead) return !dead;
+    dead = !begin();
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; });
+    canvas.addEventListener('webglcontextrestored', function () { dead = !begin(); });
+    return !dead;
+  }
 
   /* the spine from above, nose to the end of the tail: a wave runs down it, and it curves with a turn */
   var bones = new Float32Array((BONES + 1) * 3);
@@ -323,7 +329,7 @@
     if (!works() || o.length < 2) return;
     var m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1, h = o.length * 1.62, n = Math.min(2048, 4 * Math.ceil(h * 0.5 * k)), t = TONES[(o.tone || 0) % TONES.length];
     var tall = o.cell || clamp(o.length * 0.036, 6.5, 12), down = 2 * Math.round(h / tall), over = 2 * Math.round(h / tall / 0.6), p = Math.min(1024, Math.ceil(n * 0.6));
-    if (canvas.width < n) canvas.width = canvas.height = n;
+    if (canvas.width < n) canvas.width = canvas.height = 256 * Math.ceil(n / 256);       // in steps, as growing it is slow
     spine(o);
     gl.useProgram(lit); outOfSight(p);
     gl.viewport(0, 0, p, p); gl.scissor(0, 0, Math.min(typed.size, p + 2), Math.min(typed.size, p + 2));
@@ -470,8 +476,9 @@
       all = all.filter(function (o) { return !o.gone; });
     };
 
-    function show(g, alpha, front) {
-      all.filter(function (o) { return o.d >= 0.5 === front && !(o.wait > 0); }).sort(function (a, b) { return a.d - b.d; }).forEach(function (o) {
+    function show(g, alpha, front) {                 // whether there were any
+      var some = all.filter(function (o) { return o.d >= 0.5 === front && !(o.wait > 0); });
+      some.sort(function (a, b) { return a.d - b.d; }).forEach(function (o) {
         o.length = length(o);
         /* a little off the side view, so it can be seen that it is solid */
         var yaw = o.yaw, off = 0.2 * Math.sin(o.age * 0.4 + o.seed);
@@ -480,8 +487,9 @@
         draw(g, o, alpha * (1 - smooth(o.going)));
         o.yaw = yaw;
       });
+      return some.length > 0;
     }
-    s.behind = function (g, alpha) { show(g, alpha, false); };
+    s.behind = function (g, alpha) { return show(g, alpha, false); };
     s.front = function (g, alpha) { show(g, alpha, true); };
     return s;
   }
